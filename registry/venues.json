@@ -1,0 +1,27 @@
+{
+  "cities": [
+    {
+      "slug": "dresden",
+      "name": "Dresden",
+      "country": "DE",
+      "timeZone": "Europe/Berlin",
+      "venues": [
+        {
+          "slug": "scheune",
+          "name": "Scheune",
+          "address": "Alaunstraße 36-40, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "scheune-ical",
+              "format": "ical",
+              "url": "https://scheune.org/shows.ics",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

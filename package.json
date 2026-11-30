@@ -1,0 +1,21 @@
+{
+  "name": "stagepoi",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "pnpm --filter @stagepoi/db migrate",
+    "db:codegen": "pnpm --filter @stagepoi/db codegen",
+    "seed": "pnpm --filter @stagepoi/pipeline cli seed",
+    "run": "pnpm --filter @stagepoi/pipeline cli run",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
