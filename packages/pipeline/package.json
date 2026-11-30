@@ -1,0 +1,19 @@
+{
+  "name": "@stagepoi/pipeline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cli": "node --env-file-if-exists=../../.env src/cli.ts"
+  },
+  "dependencies": {
+    "@langfuse/otel": "^6.1.1",
+    "@langfuse/vercel-ai-sdk": "^6.1.1",
+    "@opentelemetry/sdk-node": "^0.223.2",
+    "@stagepoi/core": "workspace:*",
+    "@stagepoi/db": "workspace:*",
+    "ai": "^7.0.185",
+    "kysely": "~0.29.9",
+    "node-ical": "^0.27.7",
+    "zod": "^4.6.7"
+  }
+}

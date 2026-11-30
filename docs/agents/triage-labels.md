@@ -13,3 +13,15 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.
+
+## `codeless`
+
+An extra label, applied alongside the triage role whenever an issue is created or triaged. It means the founder could implement, run or triage the issue from the Claude app or claude.ai/code (a cloud session with only the repo), without the founder's Mac.
+
+Apply it unless the issue needs something that only lives on that Mac:
+
+- secrets in the local `.env` (OpenRouter, Langfuse, R2 keys) or real calls that need them
+- logged-in CLIs or dashboards (`wrangler deploy`, Cloudflare Email Routing, R2)
+- gitignored local data (`evals/fixtures/`, real Fetches) or the founder's production database
+
+Postgres-backed tests do not block the label: the cloud environment's setup script provides Postgres (#22). Parent specs and issues already done get no label.

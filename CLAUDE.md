@@ -6,7 +6,7 @@ Issues are tracked in GitHub Issues (cpannwitz/stagepoi) via the `gh` CLI. See `
 
 ### Triage labels
 
-Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
+Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`. Every new or triaged issue also gets `codeless` when it qualifies (rules in the same file).
 
 ### Domain docs
 
