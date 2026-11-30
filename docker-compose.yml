@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: stagepoi
+      POSTGRES_PASSWORD: stagepoi
+      POSTGRES_DB: stagepoi
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "stagepoi"]
+      interval: 2s
+      retries: 15
+volumes:
+  pgdata:

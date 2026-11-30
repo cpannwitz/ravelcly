@@ -22,7 +22,7 @@ All of this is on free plans. Cloudflare is the processor; Stagepoi is the contr
 ## Allowed
 - Hosting and storing content on the Developer Platform: "Unlike most Cloudflare products, the Developer Platform can be used to host content".
 - Receiving newsletters we subscribed to and routing them to a Worker. The only ban is on unsolicited email that breaks anti-spam laws.
-- WHOIS redaction for a private person, free. Name, email and postal address show as "Data Redacted"; state and country stay public under ICANN policy ([docs](https://developers.cloudflare.com/registrar/account-options/whois-redaction/)).
+- WHOIS redaction for a private person, free (on for stagepoi.com, set up 2026-11-30). Name, email and postal address show as "Data Redacted"; state and country stay public under ICANN policy ([docs](https://developers.cloudflare.com/registrar/account-options/whois-redaction/)).
 
 ## Forbidden / restricted
 - **Registrar**:
@@ -36,8 +36,8 @@ All of this is on free plans. Cloudflare is the processor; Stagepoi is the contr
 
 ## What we may store
 - n/a as a data source. As a processor, R2 holds the private newsletter copies under the §44b TDM rules ([tdm-text-and-data-mining.md](tdm-text-and-data-mining.md), ADR 0005):
-  - Create the bucket with the **EU jurisdiction** (`eu`). It can't be changed later, and it needs the `<account_id>.eu.r2.cloudflarestorage.com` endpoint ([data location](https://developers.cloudflare.com/r2/reference/data-location/)).
-  - Delete unpinned emails after 90 days, e.g. with an R2 lifecycle rule **[unverified: lifecycle rules not checked]**.
+  - Create the bucket with the **EU jurisdiction** (`eu`). It can't be changed later, and it needs the `<account_id>.eu.r2.cloudflarestorage.com` endpoint ([data location](https://developers.cloudflare.com/r2/reference/data-location/)). Done 2026-11-30: the newsletter bucket `stagepoi-newsletters` is EU-restricted and the pipeline's token is scoped to that bucket only (Object Read & Write).
+  - Delete unpinned emails after 90 days. R2 lifecycle rules can expire objects by age, filtered by key prefix ([object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)). A single bucket-wide rule would also delete pinned emails, so pinned and unpinned emails need different prefixes, or the pipeline deletes them itself (issue #15).
   - Never make the bucket public.
 
 ## Attribution / display
@@ -47,9 +47,10 @@ All of this is on free plans. Cloudflare is the processor; Stagepoi is the contr
 - **AI training**: the only explicit no-training clause covers Workers AI and AI Gateway. For R2 and email content, the limits are the licence "to the extent necessary to provide the Services" (Terms §2.5.1) and the DPA's purpose limit (clause 3.1). Cloudflare may use derived "Network Data" to improve its services (§2.5.5). Our reading is that R2 objects and emails are Customer Content, not Network Data **[interpretation]**. Recheck whenever the terms change.
 - **Free plans and the DPA**: whether the DPA explicitly covers free accounts. It is incorporated into the self-serve agreement, which covers free plans **[unverified]**.
 - **Email Routing logs**: it keeps `from`, `to`, `subject` and `messageId` per event, queryable for 31 days ([analytics](https://developers.cloudflare.com/email-routing/get-started/email-routing-analytics/)). The claim that it doesn't store email content comes from the 2021 launch blog post only, not the terms **[unverified as a current commitment]**.
-- **R2 on the free tier**: whether the EU jurisdiction works there, and whether a payment method is required **[unverified]**. Check in the dashboard when creating the bucket.
+- **R2 on the free tier** (answered at setup, 2026-11-30): turning on R2 asks for an R2 subscription with a payment method, even when usage stays in the free tier. The EU jurisdiction works on it. The free tier is 10 GB-month of storage, 1 million Class A and 10 million Class B operations a month, Standard storage only ([pricing](https://developers.cloudflare.com/r2/pricing/)).
+- **No spending cap for R2**: Cloudflare's spending limits cover only Workers and Durable Objects. For R2 there are only budget alerts, emails sent the day after projected spend crosses a threshold; they don't stop usage ([spend management](https://developers.cloudflare.com/billing/manage/spend-management/), [budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/)). A $1 account budget alert is set (2026-11-30) to catch a runaway write loop.
 - **Request quota**: whether inbound emails count toward the 100,000 requests a day **[unverified]**. Irrelevant at our volume.
-- **Subaddressing**: the earlier research found it in the docs ([mail-providers.md](../research/mail-providers.md) [18]). This check didn't confirm it **[recheck at setup]**.
+- **Subaddressing** (confirmed 2026-11-30): it's a toggle under Email Routing → Settings and is now on. `user+detail@` matches the `user@` rule, and `+detail` stays in `message.to` for the Worker ([routing addresses](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/#subaddressing)).
 - **Certification and sub-processors**: neither the live DPF listing nor the sub-processor list was checked.
 - **Price**: .com sells at cost, about US$10.46 a year according to a third-party site **[unverified]**.
 
