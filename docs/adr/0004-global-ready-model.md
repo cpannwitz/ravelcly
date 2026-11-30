@@ -1,0 +1,3 @@
+# Global-ready data model from day one
+
+Only Dresden is ingested at first, but the model assumes Concerts anywhere in the world: every Venue belongs to a City, each City has a country and an IANA time zone, Venues carry coordinates and free-form international addresses, start and end times are stored as absolute instants together with the Venue's time zone, prices carry a currency, and each Source records its language. Retrofitting time zones and places after data exists is expensive, and expansion to other regions is a stated goal; nothing else multi-city (sharding, per-city deployments) is built yet.
