@@ -66,9 +66,9 @@ Stagepoi is non-commercial, and stores external data only if its terms allow eve
 | TheAudioDB | avoid | – | 2026-11-28 | [theaudiodb.md](theaudiodb.md) |
 | User data exports, paste/screenshot, GDPR | allowed: open (own records; GDPR applies) | later: favourites and attendance import | 2026-11-29 | [user-data-exports-gdpr.md](user-data-exports-gdpr.md) |
 | Third-party exporters (Exportify, TuneMyMusic, Soundiiz, stats.fm) | allowed: open (user-uploaded file); APIs and client-ID reuse avoid | optional Spotify import | 2026-11-29 | [third-party-exporters.md](third-party-exporters.md) |
-| Anthropic | usable: processor for public pages; newsletters no (30-day retention); public pages conflict with ADR 0005, founder to decide | candidate model | 2026-11-30 | [anthropic.md](anthropic.md) |
-| Google Gemini | usable: processor for public pages (paid tier); newsletters no (55-day retention); public pages conflict with ADR 0005, founder to decide | candidate model, embeddings | 2026-11-30 | [google-gemini.md](google-gemini.md) |
-| OpenRouter | usable: processor for public pages via ZDR endpoints; newsletters not yet (ZDR-only setup ready, open doubts first) | candidate models | 2026-11-30 | [openrouter.md](openrouter.md) |
+| Anthropic | avoid for all Source content (30-day retention) | candidate model | 2026-11-30 | [anthropic.md](anthropic.md) |
+| Google Gemini | avoid for all Source content (55-day retention) | candidate model, embeddings | 2026-11-30 | [google-gemini.md](google-gemini.md) |
+| OpenRouter | usable: processor for public pages via "ZDR only"; newsletters not yet (ZDR-only setup ready, open doubts first) | candidate models | 2026-11-30 | [openrouter.md](openrouter.md) |
 | Langfuse Cloud | usable: processor (EU); Source content traced only if deleted after 90 days (method unverified) or masked; newsletters masked only | tracing, evals | 2026-11-30 | [langfuse-cloud.md](langfuse-cloud.md) |
 | Free test mailbox | not evaluated | optional, not planned (Email Worker + R2 instead) | 2026-11-27 | [mail-test-mailbox.md](mail-test-mailbox.md) |
 | Cloudflare (Registrar, DNS, Email Routing, Workers, R2) | usable: processor (DPA incorporated; EU R2 bucket; no explicit no-training clause for R2/email) | domain, DNS, newsletter intake | 2026-11-30 | [cloudflare.md](cloudflare.md) |

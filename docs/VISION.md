@@ -47,7 +47,7 @@ Big venues and famous bands are already easy to find. Small venues and small ban
 3. A safety-net Source to catch Concerts at Venues not yet in the registry and to cross-check: SAX (cybersax.de) is the candidate, but it is **avoid until permission** because of the EU database right; look for a better Source first, otherwise ask SAX by email. Until then, coverage is spot-checked manually.
 4. Venue newsletters via a dedicated mailbox, once the above work.
 
-**LLM gate**: only public venue pages go through an LLM or Langfuse until the legal files for those providers (terms, data processing agreements) are filled in. Newsletters and any user data wait until then.
+**LLM gate**: Source content (Venue pages, newsletters, eval inputs) goes only to LLM endpoints that neither train on nor retain it (ADR 0005). Today that means OpenRouter with "ZDR only" set account-wide, or Ollama locally. Anthropic and Gemini keep inputs for abuse checks, so they're out unless zero retention is agreed. Langfuse traces of Source content are masked, or deleted on the 90-day Fetch schedule. Newsletters also wait for OpenRouter's open doubts, and user data waits for its own check. Details: `docs/legal/`.
 
 Deferred: Ticketmaster, JamBase, the city calendar (needs permission), the tourism open-data API.
 
@@ -93,7 +93,7 @@ Deferred: Ticketmaster, JamBase, the city calendar (needs permission), the touri
 - **Database**: Postgres (Docker locally), Kysely with hand-written migrations (ADR 0001).
 - **Pipeline**: CLI commands (`fetch`, `extract`, `dedupe`) run by cron; pg-boss only if cron stops being enough.
 - **Parsing**: cheerio, node-ical, feedsmith, imapflow, robots-parser, p-limit; Zod 4 for schemas.
-- **AI**: Vercel AI SDK 7; Langfuse Cloud (EU, free tier) for tracing and experiments; Vitest golden fixtures for parsers. Candidate models (Claude Haiku 5.5, Gemini 2.5 Flash-Lite, gpt-oss-20b via OpenRouter) compete on the eval set; model IDs are pinned; private content (newsletters) never goes through a free tier that trains on data. Ollama for local experiments only.
+- **AI**: Vercel AI SDK 7; Langfuse Cloud (EU, free tier) for tracing and experiments; Vitest golden fixtures for parsers. Candidate models compete on the eval set through OpenRouter zero-data-retention endpoints (gpt-oss-20b; Claude Haiku 5.5 and Gemini only where such an endpoint exists); model IDs are pinned; see the LLM gate. Ollama for local experiments only.
 - **Later**: pgvector + embeddings (Artist matching, semantic search), MCP SDK v2, Langfuse prompt management, a reranker if evals show the need, an agent framework only for an actual agent feature.
 
 Research behind these choices: `docs/research/`. Expected costs: `docs/COSTS.md`.
