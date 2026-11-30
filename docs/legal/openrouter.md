@@ -23,7 +23,7 @@ The only hosted route for Source content to an LLM (VISION.md, LLM gate). Candid
 ## Forbidden / restricted
 - Source content through any endpoint that is not ZDR, including Safety Retention.
 - **Google models**: "Starting October 18, 2026, Google requires Safety Retention for Google models served through Vertex", and the ZDR filter "Removes AI Studio endpoints" ([ZDR](https://openrouter.ai/docs/guides/features/zdr)). Gemini is therefore out for Source content.
-- **Anthropic models**: the ZDR filter "Removes first-party Anthropic endpoints (Bedrock and Vertex remain available)". Claude Haiku 5.5 may still be reachable through Bedrock or Vertex ZDR endpoints. The test request decides.
+- **Anthropic models**: the ZDR filter "Removes first-party Anthropic endpoints (Bedrock and Vertex remain available)". Claude Haiku 5.5 is reachable through a Bedrock ZDR endpoint (tested, see below).
 - `:free` models: no data policy for them was found. Never use them for Source content.
 - `data_collection: "deny"` ("use only providers which do not collect user data") does not say whether it excludes Safety Retention endpoints. Don't rely on it; rely on "ZDR only".
 - 5.5% fee on credit purchases.
@@ -39,7 +39,8 @@ The only hosted route for Source content to an LLM (VISION.md, LLM gate). Candid
 - n/a
 
 ## Open doubts / unverified
-- **Which candidate models have a ZDR endpoint.** The [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) is about 1 MB and was only partly read. A summary of it mentions gpt-oss-20b on DeepInfra and gpt-oss-120b on Parasail. A test request with `zdr: true` per model settles this; it is the founder's task in the setup issue.
+- **Resolved, ZDR endpoints** (test requests with `provider: { zdr: true }` and a synthetic prompt, 2026-11-30, #21): `openai/gpt-oss-20b` was served by Amazon Bedrock, `openai/gpt-oss-120b` by Crusoe, and `anthropic/claude-haiku-5.5` by Amazon Bedrock. All three are usable. Routing can change, but `zdr: true` fails closed.
+- **Resolved, account-wide "ZDR only" is on**: `google/gemini-2.5-flash-lite` without the `zdr` flag was refused with HTTP 404, "ZDR violation (account settings): 1 endpoint excluded".
 - The full sub-processor list (the trust center does not render as text).
 - The provider retention table on the provider-logging page did not render.
 
