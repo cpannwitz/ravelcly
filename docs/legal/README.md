@@ -17,6 +17,7 @@ Stagepoi is non-commercial, and stores external data only if its terms allow eve
 | `allowed: non-commercial` | may be stored, licence class non-commercial (drop or license before any monetisation) |
 | `live-only` | may be used, but not stored beyond a short cache; keep only Stagepoi's own derived record |
 | `link-only` | store only a URL or ID found outside the provider's API; show it as a link, or as the provider's official click-to-load embed where the file allows |
+| `usable: processor` | a service that processes our data on our behalf (no data source); the file states which content may be sent |
 | `avoid` | don't use |
 | `not evaluated` | terms not researched; don't send private data or store anything until they are |
 
@@ -65,10 +66,10 @@ Stagepoi is non-commercial, and stores external data only if its terms allow eve
 | TheAudioDB | avoid | – | 2026-11-28 | [theaudiodb.md](theaudiodb.md) |
 | User data exports, paste/screenshot, GDPR | allowed: open (own records; GDPR applies) | later: favourites and attendance import | 2026-11-29 | [user-data-exports-gdpr.md](user-data-exports-gdpr.md) |
 | Third-party exporters (Exportify, TuneMyMusic, Soundiiz, stats.fm) | allowed: open (user-uploaded file); APIs and client-ID reuse avoid | optional Spotify import | 2026-11-29 | [third-party-exporters.md](third-party-exporters.md) |
-| Anthropic | not evaluated | candidate model | 2026-11-27 | [anthropic.md](anthropic.md) |
-| Google Gemini | free tier: public inputs only; paid not evaluated | candidate model, embeddings | 2026-11-27 | [google-gemini.md](google-gemini.md) |
-| OpenRouter | not evaluated | candidate models | 2026-11-27 | [openrouter.md](openrouter.md) |
-| Langfuse Cloud | not evaluated | tracing, evals | 2026-11-27 | [langfuse-cloud.md](langfuse-cloud.md) |
+| Anthropic | avoid for all Source content (30-day retention) | candidate model | 2026-11-30 | [anthropic.md](anthropic.md) |
+| Google Gemini | avoid for all Source content (55-day retention) | candidate model, embeddings | 2026-11-30 | [google-gemini.md](google-gemini.md) |
+| OpenRouter | usable: processor for all Source content, newsletters included, only with "ZDR only" and a model that has a ZDR endpoint | candidate models | 2026-11-30 | [openrouter.md](openrouter.md) |
+| Langfuse Cloud | usable: processor (EU); Source content only masked in traces; AI features off | tracing, evals | 2026-11-30 | [langfuse-cloud.md](langfuse-cloud.md) |
 | Free test mailbox | not evaluated | optional, not planned (Email Worker + R2 instead) | 2026-11-27 | [mail-test-mailbox.md](mail-test-mailbox.md) |
 | Cloudflare (Registrar, DNS, Email Routing, Workers, R2) | usable: processor (DPA incorporated; EU R2 bucket; no explicit no-training clause for R2/email) | domain, DNS, newsletter intake | 2026-11-30 | [cloudflare.md](cloudflare.md) |
 | Migadu | not evaluated | not planned (fallback if a real mailbox is ever needed) | 2026-11-27 | [migadu.md](migadu.md) |
