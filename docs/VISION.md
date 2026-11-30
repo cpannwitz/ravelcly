@@ -93,7 +93,7 @@ Deferred: Ticketmaster, JamBase, the city calendar (needs permission), the touri
 - **Database**: Postgres (Docker locally), Kysely with hand-written migrations (ADR 0001).
 - **Pipeline**: CLI commands (`fetch`, `extract`, `dedupe`) run by cron; pg-boss only if cron stops being enough.
 - **Parsing**: cheerio, node-ical, feedsmith, imapflow, robots-parser, p-limit; Zod 4 for schemas.
-- **AI**: Vercel AI SDK 7; Langfuse Cloud (EU, free tier) for tracing and experiments; Vitest golden fixtures for parsers. Candidate models compete on the eval set through OpenRouter zero-data-retention endpoints (gpt-oss-20b; Claude Haiku 5.5 and Gemini only where such an endpoint exists); model IDs are pinned; see the LLM gate. Ollama for local experiments only.
+- **AI**: Vercel AI SDK 7; Langfuse Cloud (EU, free tier) for tracing and experiments; Vitest golden fixtures for parsers. Candidate models compete on the eval set through OpenRouter zero-data-retention endpoints (tested: gpt-oss-20b, gpt-oss-120b, Claude Haiku 5.5; Gemini has none); model IDs are pinned; see the LLM gate. Ollama for local experiments only.
 - **Later**: pgvector + embeddings (Artist matching, semantic search), MCP SDK v2, Langfuse prompt management, a reranker if evals show the need, an agent framework only for an actual agent feature.
 
 Research behind these choices: `docs/research/`. Expected costs: `docs/COSTS.md`.
