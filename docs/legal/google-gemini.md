@@ -7,7 +7,7 @@
 Candidate model (`gemini-2.5-flash-lite`, $0.10/$0.40 per M tokens) and embeddings (`gemini-embedding-001`/`-2`).
 
 ## Contract
-- **Gemini API Additional Terms**, effective 2026-03-23 ([terms](https://aistudio.google.com/docs/terms)). They build on the Google APIs Terms **[unverified: not read]**.
+- **Gemini API Additional Terms**, effective 2026-03-23 ([terms](https://aistudio.google.com/docs/terms)). They build on the [Google APIs Terms](https://developers.google.com/terms) (2021-11-09): California law, courts of Santa Clara County, no EU carve-out. For Paid Services, governing law moves to the Google Cloud Terms' regional modifications **[unverified: not read]**.
 - **Paid Services** means calls through a Cloud Project with an active billing account. Paid tier needs a prepaid balance of at least $5 ([billing](https://aistudio.google.com/docs/billing)).
 - **Who may use it**: you must be 18 or older. Use is "for developers building with Google AI models for professional or business purposes, not for consumer use". "Professional" is not defined. We build a data pipeline, which is developer use, not consumer use **[interpretation]**.
 - **DPA**: paid prompts are processed under the "Data Processing Addendum for Products Where Google is a Data Processor" (version 10, 2026-05-07, [processor terms](https://business.safety.google/processorterms/)). "Gemini API Paid Services" is on its [services list](https://business.safety.google/services/). It includes SCCs and the EU-US Data Privacy Framework.
@@ -33,8 +33,9 @@ Candidate model (`gemini-2.5-flash-lite`, $0.10/$0.40 per M tokens) and embeddin
 
 ## Open doubts / unverified
 - Whether "If you're in the EEA" means the developer or the end users. We are both in Germany, so it holds either way.
-- Whether a private individual's acceptance makes the DPA apply ("Partner clicked to accept").
-- No sub-processor list for the Gemini API was found. The [sub-processor page](https://business.safety.google/subprocessors/) (2025-12-12) does not list it.
+- The DPA takes effect on "the date on which Partner clicked to accept", and Partner is "the counterparty agreeing to this addendum". There is no company-only rule, so an individual can be the Partner **[interpretation]**.
+- No sub-processor list for the Gemini API exists where the DPA points ([sub-processors](https://business.safety.google/subprocessors/), 2025-12-12, RCS only). Google Cloud's list did not load.
+- **No zero retention on the Developer API**: no ZDR option and no abuse-monitoring opt-out was found. Vertex AI can reach zero retention by settings, but its abuse logging for Google models has no documented opt-out. Through OpenRouter, Google requires Safety Retention ([openrouter.md](openrouter.md)). Gemini stays out for Source content.
 - The usage-policies, logs and billing pages show no date.
 
 ## Evidence

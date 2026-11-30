@@ -1,33 +1,36 @@
 # OpenRouter
 
-- **Status:** `usable: processor` for public Venue pages through "ZDR only" endpoints (setup below) · **newsletters: not yet**. Possible through zero-data-retention endpoints once the open doubts below are settled
+- **Status:** `usable: processor` for all Source content (public Venue pages, eval inputs, newsletters), **only with the "ZDR only" setup below**, and only for a model that has a ZDR endpoint
 - **Last checked:** 2026-11-30 · **Recheck by:** 2027-05-30 (+6 months)
 
 ## What we use it for
-Candidate model `openai/gpt-oss-20b` ($0.03/$0.13 per M tokens). One key covers the whole model comparison, including `google/*` and `anthropic/claude-haiku-5.5`.
+The only hosted route for Source content to an LLM (VISION.md, LLM gate). Candidate model `openai/gpt-oss-20b` ($0.03/$0.13 per M tokens). The same key reaches other candidates where they have ZDR endpoints.
 
 ## Contract
-- **Terms** and **privacy policy**, both last updated 2026-08-31 ([terms](https://openrouter.ai/terms), [privacy](https://openrouter.ai/privacy)). OpenRouter, Inc. is in New York. New York law applies, with binding arbitration. You must be 18 or older. Individual accounts exist (Terms §3.1).
-- **DPA** (2026-08-26, [DPA](https://openrouter.ai/data-processing-agreement)) includes SCCs Module 2 (Irish law) and a UK addendum. Hosting: "Google Cloud Platform hosting in US regions". But Terms §10.2 offers the DPA to organisations or "commercial, for-profit purposes", so a private user may not be covered.
-- **Sub-processors** are listed at [trust.openrouter.ai](https://trust.openrouter.ai/) **[unverified: not read]**. Read it before newsletters go through.
+- **Terms** and **privacy policy**, both last updated 2026-08-31 ([terms](https://openrouter.ai/terms), [privacy](https://openrouter.ai/privacy)). OpenRouter, Inc. is in New York. New York law applies, with binding arbitration. You must be 18 or older. "The Service allows creation of two account types: organizational accounts and individual accounts" (Terms §3.1).
+- **DPA** (2026-08-26, [DPA](https://openrouter.ai/data-processing-agreement)) covers "the individual or entity that accepts or otherwise agrees to the Agreement". It "becomes effective when Customer accepts", and the Terms (§10.2) say "The DPA is incorporated by reference into, and made a part of, these Terms". §10.2 points organisations and commercial users to it, but does not limit it to them. So it covers an individual account too **[interpretation]**. It includes SCCs Module 2 (Irish law) and a UK addendum.
+- **Hosting and sub-processors**: "Google Cloud Platform hosting in US regions; data at rest is region-restricted", logging via Datadog, and Cloudflare for WAF and DDoS protection (DPA Schedule 2). The [trust center](https://trust.openrouter.ai/) list does not render as text. Its preview shows Customer.io, Coinbase, Cloudflare, ClickHouse and Clerk. Model providers are excluded from the sub-processor notice (DPA §5.2). Their handling is governed by the ZDR tier instead.
 
 ## Allowed
 - **OpenRouter itself keeps no content**: "OpenRouter does not store your prompts or responses, unless you opt in" ([data collection](https://openrouter.ai/docs/guides/privacy/data-collection)). It keeps metadata such as token counts and latency. "OpenRouter does not use your Inputs or Outputs for model training" (privacy policy).
-- **Routed providers** have their own policies, so routing decides what happens to the content. Providers fall into three tiers: zero data retention (ZDR), Safety Retention (no training, but may keep content for abuse monitoring), and Retention/Training.
-- Sending public Venue pages and eval inputs, only with the setup below. Safety Retention endpoints are out, because ADR 0005 says "neither train on nor retain".
-- **Newsletters, later**: this setup meets ADR 0005 (no training, no retention). Use it only once the open doubts below are settled.
-  1. In [privacy settings](https://openrouter.ai/settings/privacy), set **"ZDR only"** for every model group (Anthropic, OpenAI, Google, SpaceXSI, all other models). Do not allow Safety Retention. Self-serve accounts allow it by default: "If you haven't chosen, self-serve accounts allow Safety Retention" ([ZDR](https://openrouter.ai/docs/features/zdr)).
+- **Routed providers** fall into three tiers: zero data retention (ZDR), Safety Retention (no training, but flagged content may be kept, e.g. Google "for up to 90 days"), and Retention/Training. Only ZDR meets ADR 0005.
+- **All Source content, newsletters included**, with this setup:
+  1. In [privacy settings](https://openrouter.ai/settings/privacy), set **"ZDR only"** for every model group (Anthropic, OpenAI, Google, SpaceXSI, all other models). Self-serve accounts allow Safety Retention by default: "If you haven't chosen, self-serve accounts allow Safety Retention and enterprise accounts use ZDR only" ([ZDR](https://openrouter.ai/docs/guides/features/zdr)).
   2. Keep both opt-ins off: "Private Input & Output Logging" and "OpenRouter Use of Inputs/Outputs". The second one trades the right to "improve the product" for a 1% discount ([data collection](https://openrouter.ai/docs/guides/privacy/data-collection)).
-  3. Send `provider: { zdr: true, data_collection: "deny" }` on every newsletter request as well. With `zdr: true`, "the request will only be routed to ZDR endpoints". It fails if the model has none.
+  3. Send `provider: { zdr: true }` on every request as well. With it, "the request will only be routed to ZDR endpoints". It fails if the model has none, so a missing ZDR endpoint can't leak content.
+- **CSAM screening** runs on all traffic, ZDR included. "Content flagged as potential CSAM may be retained for human review, reporting, and preservation where required by law" ([ZDR](https://openrouter.ai/docs/guides/features/zdr), [announcement 2026-10-27](https://openrouter.ai/blog/announcements/csam-screening)). Reports to NCMEC are kept for one year. We accept this: it is legally required, it touches only content flagged as CSAM, and Venue pages and newsletters can't plausibly be flagged **[interpretation]**.
 
 ## Forbidden / restricted
-- Newsletters through any endpoint that is not ZDR, including Safety Retention.
-- **Google models are effectively out for newsletters**: "Starting October 18, 2026, Google requires Safety Retention for Google models served through Vertex" ([ZDR](https://openrouter.ai/docs/features/zdr)).
-- `:free` models: "There are separate settings for paid and free models". Their data terms were not found, so use them for public pages only, and only if the provider does not train.
+- Source content through any endpoint that is not ZDR, including Safety Retention.
+- **Google models**: "Starting October 18, 2026, Google requires Safety Retention for Google models served through Vertex", and the ZDR filter "Removes AI Studio endpoints" ([ZDR](https://openrouter.ai/docs/guides/features/zdr)). Gemini is therefore out for Source content.
+- **Anthropic models**: the ZDR filter "Removes first-party Anthropic endpoints (Bedrock and Vertex remain available)". Claude Haiku 5.5 may still be reachable through Bedrock or Vertex ZDR endpoints. The test request decides.
+- `:free` models: no data policy for them was found. Never use them for Source content.
+- `data_collection: "deny"` ("use only providers which do not collect user data") does not say whether it excludes Safety Retention endpoints. Don't rely on it; rely on "ZDR only".
 - 5.5% fee on credit purchases.
 
 ## Data region
-- In-region routing ([eu.openrouter.ai](https://openrouter.ai/docs/guides/features/in-region-routing)) keeps prompts and completions in Europe. It needs the Business plan. Account, billing and abuse-monitoring data stay outside the EU even then. For gpt-oss-20b, the only EU endpoint is Amazon Bedrock (eu-west-1). The default route goes to US providers under the SCCs.
+- The default route goes to US providers, under the SCCs.
+- In-region routing ([eu.openrouter.ai](https://openrouter.ai/docs/guides/features/in-region-routing)) keeps prompts and completions in Europe. It needs the Business plan: an 8% fee instead of 5.5%, "No monthly minimum, no seat license, no contract" ([business](https://openrouter.ai/business)). Whether an individual account can upgrade is not stated; the settings page shows it. EU endpoints: gpt-oss-20b only on Amazon Bedrock, Claude Haiku 5.5 on Vertex and Bedrock, Gemini 2.5 Flash-Lite none. Not needed for ADR 0005, which asks for no training and no retention, not EU residency.
 
 ## What we may store
 - Model outputs as Stagepoi's extracted facts (**open**) **[interpretation]**.
@@ -36,11 +39,9 @@ Candidate model `openai/gpt-oss-20b` ($0.03/$0.13 per M tokens). One key covers 
 - n/a
 
 ## Open doubts / unverified
-- **Whether gpt-oss-20b has a ZDR endpoint.** Only DeepInfra (`bf16/flex`) was seen, and only in a partial read of the [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr). Test with `zdr: true` before relying on it. If the request fails, the model is not available for newsletters.
-- CSAM screening runs on all requests, ZDR included. Flagged content may be kept for review. Treated as acceptable for public Venue pages, which can't plausibly be flagged **[interpretation]**. Settle it before newsletters.
-- Whether `data_collection: "deny"` also excludes Safety Retention endpoints. The account-wide "ZDR only" setting covers this either way.
-- Whether the DPA covers a private, non-commercial user (Terms §10.2).
-- Whether an individual account can subscribe to Business for EU routing.
+- **Which candidate models have a ZDR endpoint.** The [ZDR endpoint list](https://openrouter.ai/api/v1/endpoints/zdr) is about 1 MB and was only partly read. A summary of it mentions gpt-oss-20b on DeepInfra and gpt-oss-120b on Parasail. A test request with `zdr: true` per model settles this; it is the founder's task in the setup issue.
+- The full sub-processor list (the trust center does not render as text).
+- The provider retention table on the provider-logging page did not render.
 
 ## Evidence
 - Primary sources linked inline above, read 2026-11-30.

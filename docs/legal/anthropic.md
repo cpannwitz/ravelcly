@@ -31,9 +31,10 @@ Candidate model `claude-haiku-5-5` ($0.10/$0.50 per M tokens up to 100k prompt t
 - n/a
 
 ## Open doubts / unverified
-- How content flagged by safety systems is handled for API customers specifically. The privacy policy text about flagged content is written for consumers.
-- Whether a private individual can get zero data retention.
-- The Consumer Terms were not read.
+- **Resolved, flagged content**: "if a chat or session is flagged, Anthropic may retain inputs and outputs for up to 2 years", even under zero data retention ([API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention)). "Retained data is never used for model training without your express permission."
+- **Resolved, zero data retention**: no self-serve option. "To request ZDR for your organization, contact the Anthropic sales team." No eligibility rules for individuals are published. It covers the Messages and token-counting APIs, not Batch or Files.
+- **Resolved, which terms apply**: the [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) (2025-10-08) say "Our Commercial Terms of Service govern your use of any Anthropic API key". So API use falls under the Commercial Terms, even for a private person.
+- **Through OpenRouter**: Claude on Bedrock or Google Cloud (Google managed) has "the cloud provider" as data processor (same page). OpenRouter's ZDR filter keeps those endpoints, so Claude may be usable that way; see [openrouter.md](openrouter.md).
 - Pin `claude-haiku-5-5`. It is a pinned snapshot, released 2026-10-07, retired "not sooner than October 7, 2027" ([model page](https://platform.claude.com/docs/en/models/haiku-5-5/overview)). It is not on the list of "Covered Models" that have a mandatory 30-day minimum retention ([support](https://support.claude.com/en/articles/15425695)).
 
 ## Evidence
