@@ -1,0 +1,11 @@
+# Store only allowlisted data; Stagepoi is non-commercial
+
+Stagepoi is declared non-commercial: a learning hobby project that benefits some users along the way. External data is stored only if its terms allow every planned use, including AI features. Each stored fact carries its Source and one licence class: **open** (our own facts, IDs and URLs, CC0, public domain, CC BY with attribution, and share-alike licences such as ODbL and CC BY-SA with attribution and share-alike honoured) or **non-commercial** (e.g. MusicBrainz genres and tags, ListenBrainz). Each source's actual status lives in `docs/legal/`, not here. Anything outside both classes is never stored, or is only used live and then discarded (e.g. Spotify data mapped straight to MBIDs, setlist.fm).
+
+The allowlist governs data Stagepoi keeps as facts or serves. Raw Fetches (venue pages, newsletter emails) and Source description text are kept separately, as private working material for text and data mining under §44b UrhG: never shown, shared or committed; kept only as long as extraction and evals need them; never fetched, or deleted, when a site opts out in machine-readable form (robots.txt, TDM reservation). The app shows extracted facts, Stagepoi's own summaries and a link to the Source, never the Source's text or images. Concretely: only lawfully accessible content (no login, paywall or CAPTCHA bypassed, no site terms accepted); unpinned Fetches are deleted after 90 days, the pinned eval set is reviewed every 6 months, and everything from a Source is deleted when it opts out or its extractor is retired; newsletter footers are checked once per sender for reservations; Source content goes only to LLM providers that neither train on nor retain it; no model is trained or fine-tuned on stored Source content. Legal basis and doubts: `docs/legal/tdm-text-and-data-mining.md`.
+
+## Consequences
+
+- Non-commercial data makes MusicBrainz genres usable now, the best genre data for small bands. ShareAlike data means derived data may have to be published under the same licence.
+- Ads, donations or paid features may count as commercial. Before any of them, the non-commercial data must be excluded from them or licensed (e.g. a MetaBrainz commercial plan), and partnerships negotiated.
+- The legal status of every platform and data source is tracked in `docs/legal/`.
