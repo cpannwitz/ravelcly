@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stagepoi-email",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false, // email only, no HTTP route
+  "observability": { "enabled": true },
+  "send_metrics": false, // no Wrangler usage telemetry
+  "r2_buckets": [
+    // EU-restricted, never public (docs/legal/cloudflare.md)
+    { "binding": "NEWSLETTERS", "bucket_name": "stagepoi-newsletters", "jurisdiction": "eu" }
+  ]
+}
