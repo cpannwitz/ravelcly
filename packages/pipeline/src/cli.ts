@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { createDb } from '@stagepoi/db';
 import { loadRegistry, type Registry } from './registry.ts';
 import { startTracing } from './tracing.ts';
+import { pinnedFetches, retireSource } from './retention.ts';
 import { dedupeListings, extractFetches, fetchSources, reextractFetches, runPipeline, type Fetcher, type FetchOutcome } from './pipeline.ts';
 
 // The pipeline adds politeness, robots/TDM checks and conditional requests in front of plain fetch.
@@ -29,6 +30,14 @@ const commands = {
     await reextractFetches({ db }, values);
   },
   run: async (db) => report(await runPipeline({ db, fetcher })),
+  // `retire <source slug>`: stops fetching a Source and deletes all its Fetches (ADR 0005). Unpinned Fetches
+  // older than 90 days are deleted by every `run`.
+  retire: async (db, [source]) => {
+    if (!source) throw new Error('retire needs a source slug');
+    await db.transaction().execute((tx) => retireSource({ db: tx }, source));
+  },
+  // The pinned eval set, for its 6-monthly review.
+  pinned: async (db) => console.table(await pinnedFetches({ db })),
 } satisfies Record<string, (db: ReturnType<typeof createDb>, args: string[]) => Promise<void>>;
 
 const name = process.argv[2];
