@@ -140,6 +140,41 @@ describe('pipeline run', () => {
     ]);
   });
 
+  it('turns RSS, JSON-LD and JSON API Sources into Concerts with no Venue-specific code', async () => {
+    const venue = (slug: string, format: 'rss' | 'json_ld' | 'json_api', config?: Record<string, unknown>) => ({
+      slug,
+      name: slug,
+      sources: [{ slug: `${slug}-${format}`, format, url: `https://${slug}.test/feed`, sourceRank: 'venue' as const, language: 'de', licenceClass: 'open' as const, config }],
+    });
+    await loadRegistry(db, {
+      cities: [
+        {
+          ...registry.cities[0]!,
+          venues: [
+            venue('rss-venue', 'rss'),
+            venue('jsonld-venue', 'json_ld'),
+            venue('api-venue', 'json_api', { items: 'data', fields: { sourceKey: 'id', title: 'name', startAt: 'begins' } }),
+          ],
+        },
+      ],
+    });
+    const rss = `<?xml version="1.0"?><rss version="2.0"><channel><title>p</title><link>https://rss-venue.test/</link><description>p</description>
+      <item><title>RSS Gig</title><guid>r1</guid><pubDate>Sat, 12 Dec 2026 20:00:00 +0100</pubDate></item></channel></rss>`;
+    const html = `<script type="application/ld+json">{"@type":"MusicEvent","url":"https://jsonld-venue.test/1","name":"JSON-LD Gig","startDate":"2026-12-13T20:00"}</script>`;
+    const api = JSON.stringify({ data: [{ id: 7, name: 'API Gig', begins: '2026-12-14 20:00' }] });
+    const route = (body: string) => () => new Response(body);
+    await run(
+      serve({ 'https://rss-venue.test/feed': route(rss), 'https://jsonld-venue.test/feed': route(html), 'https://api-venue.test/feed': route(api) })
+        .fetcher,
+    );
+
+    expect((await concerts()).map(({ title, venue, start_at }) => ({ title, venue, start_at }))).toEqual([
+      { title: 'RSS Gig', venue: 'rss-venue', start_at: new Date('2026-12-12T19:00:00Z') },
+      { title: 'JSON-LD Gig', venue: 'jsonld-venue', start_at: new Date('2026-12-13T19:00:00Z') },
+      { title: 'API Gig', venue: 'api-venue', start_at: new Date('2026-12-14T19:00:00Z') },
+    ]);
+  });
+
   it('stores the Fetch as it arrived and marks unparseable events as failed Listings', async () => {
     await loadRegistry(db, registry);
     await run();

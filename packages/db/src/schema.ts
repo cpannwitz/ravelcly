@@ -108,6 +108,7 @@ export interface Listing {
 
 export interface Source {
   active: Generated<boolean>;
+  config: Json | null;
   format: string;
   id: Generated<string>;
   language: string;

@@ -19,6 +19,7 @@ export interface Registry {
         sourceRank: 'venue' | 'ticket_shop' | 'city_listing' | 'aggregator';
         language: string;
         licenceClass: 'open' | 'non_commercial';
+        config?: Record<string, unknown>; // reader config, e.g. a JSON API's field paths
       }[];
     }[];
   }[];
@@ -61,6 +62,7 @@ export async function loadRegistry(db: Db, registry: Registry): Promise<void> {
             source_rank: source.sourceRank,
             language: source.language,
             licence_class: source.licenceClass,
+            config: source.config ? JSON.stringify(source.config) : null,
           };
           await tx
             .insertInto('source')

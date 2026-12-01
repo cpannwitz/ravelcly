@@ -4,6 +4,9 @@ import type { LanguageModel } from 'ai';
 import { externalLinkService, localDate, validateListing, type ExtractedListing, type ListingFacts } from '@stagepoi/core';
 import type { Db } from '@stagepoi/db';
 import { readIcal } from './readers/ical.ts';
+import { readJsonApi } from './readers/jsonapi.ts';
+import { readJsonLd } from './readers/jsonld.ts';
+import { readRss } from './readers/rss.ts';
 import { politeClient, responseOptOut } from './polite.ts';
 
 /** URL → response, like global `fetch`. Politeness, robots/TDM checks and conditional requests sit in front of it. */
@@ -14,14 +17,23 @@ export interface FetchInput {
   body: string;
   fetchedAt: Date;
   timeZone: string;
+  config?: unknown; // the Source's reader config, e.g. a JSON API's field paths
 }
 
 /** A Source reader: a Fetch → candidate Listings (raw ListingFacts). Deterministic readers and the LLM extractor alike. */
 export type Reader = (input: FetchInput) => Record<string, unknown>[] | Promise<Record<string, unknown>[]>;
 
-/** The reader contract: Fetch → Listings, each validated and carrying its Extraction Status. */
-export const readListings = async (reader: Reader, input: FetchInput): Promise<ExtractedListing[]> =>
-  (await reader(input)).map(validateListing);
+/**
+ * The reader contract: Fetch → Listings, each validated and carrying its Extraction Status.
+ * A Fetch the reader cannot read at all becomes one failed Listing, so one broken Source can't stop a run.
+ */
+export async function readListings(reader: Reader, input: FetchInput): Promise<ExtractedListing[]> {
+  try {
+    return (await reader(input)).map(validateListing);
+  } catch (e) {
+    return [{ status: 'failed', error: e instanceof Error ? e.message : String(e) }];
+  }
+}
 
 export interface PipelineDeps {
   db: Db;
@@ -30,7 +42,7 @@ export interface PipelineDeps {
   hostDelayMs?: number; // minimum gap between requests to one host
 }
 
-const readers: Partial<Record<string, Reader>> = { ical: readIcal };
+const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi };
 
 export async function runPipeline(deps: PipelineDeps): Promise<FetchOutcome[]> {
   const outcomes = await fetchSources(deps);
@@ -151,7 +163,7 @@ export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<
     .innerJoin('source', 'source.id', 'fetch.source_id')
     .innerJoin('venue', 'venue.id', 'source.venue_id')
     .innerJoin('city', 'city.id', 'venue.city_id')
-    .select(['fetch.id', 'fetch.body', 'fetch.fetched_at', 'source.format', 'source.language', 'city.time_zone'])
+    .select(['fetch.id', 'fetch.body', 'fetch.fetched_at', 'source.format', 'source.language', 'source.config', 'city.time_zone'])
     .where('fetch.extracted_at', 'is', null)
     .where('fetch.error', 'is', null)
     .execute();
@@ -160,7 +172,7 @@ export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<
     const reader = readers[f.format];
     if (!reader || f.body === null) continue; // no reader for this format yet
 
-    const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone });
+    const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
     const rows = listings.map((l) => {
       if (l.status === 'failed') {
         return { fetch_id: f.id, extraction_status: l.status, extraction_error: l.error, source_key: l.sourceKey ?? null };
