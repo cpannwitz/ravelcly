@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { LanguageModel } from 'ai';
 import {
   externalLinkService,
+  isLineupTba,
   localDate,
   matchConcert,
   resolveConcert,
@@ -231,6 +232,9 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
           source_url: facts.sourceUrl ?? null,
           poster_url: facts.posterUrl ?? null,
           description: facts.description ?? null,
+          place_description: facts.placeDescription ?? null,
+          latitude: facts.latitude ?? null,
+          longitude: facts.longitude ?? null,
           artists: JSON.stringify(facts.artists),
           ticket_offers: JSON.stringify(facts.ticketOffers),
           source_tags: JSON.stringify(facts.sourceTags.map((t) => ({ ...t, language: f.language }))),
@@ -335,6 +339,10 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       for (const id of [concertId, ...unclear]) await refreshConcert(tx, id);
     });
   }
+  // A Concert dropped from a fresh Fetch gains no Listing, so every Concert that isn't over is looked at again.
+  // shortcut: refreshes all upcoming Concerts each run; restrict to the Sources fetched this run once that gets slow.
+  const upcoming = await db.selectFrom('concert').select('id').where(sql<boolean>`local_date >= (now() AT TIME ZONE time_zone)::date`).execute();
+  for (const { id } of upcoming) await refreshConcert(db, id);
 }
 
 /**
@@ -346,6 +354,8 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
     .selectFrom('listing')
     .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
     .innerJoin('source', 'source.id', 'fetch.source_id')
+    .innerJoin('concert', 'concert.id', 'listing.concert_id')
+    .innerJoin('venue', 'venue.id', 'concert.venue_id')
     .distinctOn('fetch.source_id')
     .select([
       'fetch.source_id as sourceId',
@@ -358,7 +368,23 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       'listing.start_at as startAt',
       'listing.end_at as endAt',
       'listing.source_url as sourceUrl',
+      'listing.place_description as placeDescription',
+      'listing.latitude',
+      'listing.longitude',
+      'venue.is_unlisted as unlistedVenue',
       'listing.ticket_offers as ticketOffers',
+      'listing.artists',
+      // The Source's latest readable Fetch is newer, lacks this Listing's key, and was made before the Concert was over.
+      // An empty or unreadable Fetch says nothing about single Concerts.
+      sql<boolean>`coalesce((
+        SELECT later.fetched_at > "fetch".fetched_at
+          AND (later.fetched_at AT TIME ZONE concert.time_zone)::date <= concert.local_date
+          AND NOT EXISTS (SELECT FROM listing same WHERE same.fetch_id = later.id AND same.source_key = listing.source_key)
+        FROM "fetch" later
+        WHERE later.source_id = "fetch".source_id
+          AND EXISTS (SELECT FROM listing l WHERE l.fetch_id = later.id AND l.extraction_status <> 'failed')
+        ORDER BY later.fetched_at DESC LIMIT 1
+      ), false)`.as('dropped'),
     ])
     .where('listing.concert_id', '=', concertId)
     .orderBy('fetch.source_id')
@@ -371,8 +397,8 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
     .select('concert_id')
     .where((eb) => eb.or([eb('concert_id', '=', concertId), eb('other_concert_id', '=', concertId)]))
     .executeTakeFirst();
-  // joined Listings always carry title and local date (ListingFacts)
-  const c = resolveConcert(listings as ConcertListing[], { unclearMatch: !!pair });
+  // joined Listings always carry title and local date, and jsonb lists in ListingFacts shape
+  const c = resolveConcert(listings as unknown as ConcertListing[], { unclearMatch: !!pair, unlistedVenue: listings[0]!.unlistedVenue });
   await db
     .updateTable('concert')
     .set({
@@ -383,6 +409,12 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       start_at: c.startAt,
       end_at: c.endAt,
       source_url: c.sourceUrl,
+      place_description: c.placeDescription,
+      latitude: c.latitude,
+      longitude: c.longitude,
+      lifecycle_status: c.lifecycleStatus,
+      open_stage: c.openStage,
+      lineup_tba: c.lineupTba,
       review_status: c.reviewStatus,
       review_reasons: c.reviewReasons,
     })
@@ -410,6 +442,7 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
 async function linkArtists(db: Db, concertId: string, artists: ListingFacts['artists'], provenance: { source_id: string; licence_class: string }): Promise<void> {
   // shortcut: an Artist is found only by an exact name variant; Artist matching and merging come later (spec #1).
   for (const { name, links } of artists) {
+    if (isLineupTba(name)) continue; // a placeholder, not an Artist: the Concert is Lineup TBA
     const artist =
       (await db.selectFrom('artist').select('id').where(sql<boolean>`${name} = ANY(name_variants)`).executeTakeFirst()) ??
       (await db.insertInto('artist').values({ name, name_variants: [name], ...provenance }).returning('id').executeTakeFirstOrThrow());

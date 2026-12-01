@@ -1,5 +1,15 @@
 import type { Db } from '@stagepoi/db';
 
+interface RegistrySource {
+  slug: string;
+  format: 'ical' | 'rss' | 'json_ld' | 'json_api' | 'html' | 'newsletter';
+  url: string;
+  sourceRank: 'venue' | 'ticket_shop' | 'city_listing' | 'aggregator';
+  language: string;
+  licenceClass: 'open' | 'non_commercial';
+  config?: Record<string, unknown>; // reader config, e.g. a JSON API's field paths
+}
+
 export interface Registry {
   cities: {
     slug: string;
@@ -12,16 +22,9 @@ export interface Registry {
       address?: string;
       latitude?: number;
       longitude?: number;
-      sources: {
-        slug: string;
-        format: 'ical' | 'rss' | 'json_ld' | 'json_api' | 'html' | 'newsletter';
-        url: string;
-        sourceRank: 'venue' | 'ticket_shop' | 'city_listing' | 'aggregator';
-        language: string;
-        licenceClass: 'open' | 'non_commercial';
-        config?: Record<string, unknown>; // reader config, e.g. a JSON API's field paths
-      }[];
+      sources: RegistrySource[];
     }[];
+    unlistedSources?: RegistrySource[]; // Sources of one-off spots, attached to the City's Unlisted Venue
   }[];
 }
 
@@ -38,7 +41,7 @@ export async function loadRegistry(db: Db, registry: Registry): Promise<void> {
         .returning('id')
         .executeTakeFirstOrThrow();
 
-      const unlisted = { slug: `${city.slug}-unlisted`, name: `${city.name} (Unlisted Venue)`, isUnlisted: true, sources: [] };
+      const unlisted = { slug: `${city.slug}-unlisted`, name: `${city.name} (Unlisted Venue)`, isUnlisted: true, sources: city.unlistedSources ?? [] };
       for (const venue of [unlisted, ...city.venues]) {
         const values = {
           city_id: cityId,

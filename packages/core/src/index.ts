@@ -30,6 +30,10 @@ export const ListingFacts = z
     description: z.string().optional(), // Source text: private TDM material (ADR 0005)
     // Raw labels as the Source gives them: `field` is where they were found, `kind` what the Source calls them
     sourceTags: z.array(z.object({ value: z.string().trim().min(1), field: z.string(), kind: z.string() })).default([]),
+    // The spot of a Concert at the Unlisted Venue, such as a park or street corner
+    placeDescription: z.string().trim().min(1).optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
   })
   .refine((l) => l.startAt || l.localDate, { message: 'needs a start or a local date', path: ['startAt'] });
 export type ListingFacts = z.infer<typeof ListingFacts>;
@@ -108,6 +112,20 @@ export function matchConcert(
 /** Source Ranks, most authoritative first. */
 export const sourceRanks = ['venue', 'ticket_shop', 'city_listing', 'aggregator'];
 
+// Explicit wording in a Listing's title, German or English; the description is too full of "if cancelled…" fine print.
+// shortcut: titles only, and no structured status (iCal STATUS, schema.org eventStatus); add those when a Source uses them.
+const explicitStatuses = [
+  ['cancelled', /\b(abgesagt|entfällt|fällt aus|cancell?ed)\b/i],
+  ['postponed', /\b(verschoben|neuer termin|postponed|rescheduled)\b/i],
+  ['moved', /\b(verlegt|ortswechsel|moved)\b/i], // shortcut: "verlegt auf <date>" is really postponed; tell them apart if it shows up
+] as const;
+
+// No fixed Artists by design. Review catches what this wording misses or wrongly matches.
+const openStage = /\b(open[- ]?(mic|stage)|offene bühne|jam[- ]?session|jazz[- ]?jam|street[- ]?session)\b/i;
+
+/** Artists not announced yet, in a title or as a placeholder Artist name such as "TBA". */
+export const isLineupTba = (text: string) => /\b(tba|tbc|to be announced|line-?up folgt)\b/i.test(text);
+
 /** One Source's latest Listing of a Concert, with what Source Rank and Review Status need. */
 export interface ConcertListing {
   sourceId: string;
@@ -120,14 +138,19 @@ export interface ConcertListing {
   startAt: Date | null;
   endAt: Date | null;
   sourceUrl: string | null;
+  placeDescription: string | null;
+  latitude: number | null;
+  longitude: number | null;
   ticketOffers: ListingFacts['ticketOffers'];
+  artists: ListingFacts['artists'];
+  dropped: boolean; // missing from a newer Fetch of its Source, made while the Concert wasn't over yet
 }
 
 /**
  * A Concert's facts from its Listings, one per Source: all from the highest-ranked Listing, so they carry one Source
  * and licence class (ADR 0005); every Ticket Offer (the highest-ranked version of each URL); and a Review Status with its reasons.
  */
-export function resolveConcert(listings: ConcertListing[], { unclearMatch }: { unclearMatch: boolean }) {
+export function resolveConcert(listings: ConcertListing[], { unclearMatch, unlistedVenue }: { unclearMatch: boolean; unlistedVenue: boolean }) {
   const ranked = listings.toSorted(
     (a, b) => sourceRanks.indexOf(a.sourceRank) - sourceRanks.indexOf(b.sourceRank) || b.fetchedAt.getTime() - a.fetchedAt.getTime(),
   );
@@ -136,6 +159,13 @@ export function resolveConcert(listings: ConcertListing[], { unclearMatch }: { u
   const reasons: string[] = [];
   if (new Set(listings.map((l) => l.localDate)).size > 1) reasons.push('Sources disagree on the date');
   // shortcut: a Listing's Venue is its Source's Venue, so Sources can't disagree on it yet; compare Venues once a Source lists several.
+  // The highest-ranked explicit wording wins. Never cancelled automatically: a vanished Listing may just be a broken page.
+  const explicit = ranked.flatMap((l) => explicitStatuses.find(([, wording]) => wording.test(l.title))?.[0] ?? [])[0];
+  const dropped = !explicit && listings.some((l) => l.dropped);
+  if (dropped) reasons.push('missing from the latest Fetch of a Source that listed it');
+  const isOpenStage = ranked.some((l) => openStage.test(l.title));
+  if (isOpenStage) reasons.push('Open Stage');
+  if (unlistedVenue) reasons.push('at the Unlisted Venue');
   if (unclearMatch) reasons.push('maybe the same Concert as another one, waiting for the LLM judge');
   if (listings.length === 1) {
     const shaky = [
@@ -157,6 +187,12 @@ export function resolveConcert(listings: ConcertListing[], { unclearMatch }: { u
     startAt: top.startAt,
     endAt: top.endAt,
     sourceUrl: top.sourceUrl,
+    placeDescription: top.placeDescription,
+    latitude: top.latitude,
+    longitude: top.longitude,
+    lifecycleStatus: explicit ?? (dropped ? 'unconfirmed' : 'scheduled'),
+    openStage: isOpenStage,
+    lineupTba: isLineupTba(top.title) || top.artists.some((a) => isLineupTba(a.name)),
     reviewStatus: reasons.length ? 'needs_review' : 'accepted',
     reviewReasons: reasons,
     ticketOffers: [...offers.values()],
