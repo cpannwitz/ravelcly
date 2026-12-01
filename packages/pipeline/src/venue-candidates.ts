@@ -4,10 +4,11 @@ import type { Db } from '@stagepoi/db';
 
 /**
  * Records the spots that Sources of an Unlisted Venue report as Venue Candidates, and accepts one once several Sources
- * report it. Each accepted candidate, by that rule or by the founder, becomes a Venue, and every Concert at its spot
- * moves from the Unlisted Venue there. Returns the moved Concerts.
+ * report it and it has coordinates, so vague text like "Innenstadt" waits for the founder. Each accepted candidate,
+ * by that rule or by the founder, becomes a Venue, and every Concert at its spot moves from the Unlisted Venue there.
+ * Rejecting a candidate that is already a Venue undoes nothing: move its Concerts back by hand. Returns the moved Concerts.
  */
-export async function reviewVenueCandidates(db: Db): Promise<string[]> {
+export async function promoteVenueCandidates(db: Db): Promise<string[]> {
   return db.transaction().execute(async (tx) => {
     const spots = sql`
       SELECT v.city_id, place_key(l.place_description) AS place_key, l.place_description, l.latitude, l.longitude,
@@ -18,7 +19,8 @@ export async function reviewVenueCandidates(db: Db): Promise<string[]> {
       INSERT INTO venue_candidate (city_id, place_key, name, latitude, longitude, source_id, licence_class)
       SELECT DISTINCT ON (city_id, place_key) city_id, place_key, place_description, latitude, longitude, source_id, licence_class
       FROM (${spots}) spot
-      ORDER BY city_id, place_key, array_position(${sourceRanks}::text[], source_rank), fetched_at
+      -- shortcut: a candidate's facts are set once; later coordinates from other Sources don't fill them in, the founder can.
+      ORDER BY city_id, place_key, latitude IS NULL, array_position(${sourceRanks}::text[], source_rank), fetched_at
       ON CONFLICT (city_id, place_key) DO NOTHING`.execute(tx);
     await sql`
       INSERT INTO venue_candidate_source (candidate_id, source_id)
@@ -26,7 +28,7 @@ export async function reviewVenueCandidates(db: Db): Promise<string[]> {
       ON CONFLICT DO NOTHING`.execute(tx);
     await sql`
       UPDATE venue_candidate vc SET auto_review_status = 'accepted'
-      WHERE (SELECT count(*) FROM venue_candidate_source cs WHERE cs.candidate_id = vc.id) >= 2`.execute(tx);
+      WHERE vc.latitude IS NOT NULL AND (SELECT count(*) FROM venue_candidate_source cs WHERE cs.candidate_id = vc.id) >= 2`.execute(tx);
 
     const accepted = await tx.selectFrom('venue_candidate').selectAll().where('review_status', '=', 'accepted').where('venue_id', 'is', null).execute();
     for (const c of accepted) {
@@ -38,7 +40,7 @@ export async function reviewVenueCandidates(db: Db): Promise<string[]> {
         .where('is_unlisted', '=', false)
         .where(sql<boolean>`place_key(name) = place_key(${c.name})`)
         .executeTakeFirst();
-      let slug = c.name.toLowerCase().replaceAll('ß', 'ss').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      let slug = c.name.toLowerCase().replaceAll('ß', 'ss').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       if (await tx.selectFrom('venue').select('id').where('slug', '=', slug).executeTakeFirst()) slug += `-${c.id.slice(0, 8)}`;
       const venueId =
         known?.id ??

@@ -20,7 +20,7 @@ import { readJsonLd } from './readers/jsonld.ts';
 import { readRss } from './readers/rss.ts';
 import { politeClient, decodeBody, responseOptOut } from './polite.ts';
 import { deleteExpiredFetches, retireSource } from './retention.ts';
-import { reviewVenueCandidates } from './venue-candidates.ts';
+import { promoteVenueCandidates } from './venue-candidates.ts';
 
 /** URL → response, like global `fetch`. Politeness, robots/TDM checks and conditional requests sit in front of it. */
 export type Fetcher = (url: string, init: { headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
@@ -256,7 +256,7 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
  * re-resolved from its Listings.
  */
 export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<void> {
-  const moved = await reviewVenueCandidates(db);
+  const moved = await promoteVenueCandidates(db);
   const listings = await db
     .selectFrom('listing')
     .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
@@ -264,8 +264,8 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
     .innerJoin('venue', 'venue.id', 'source.venue_id')
     .innerJoin('city', 'city.id', 'venue.city_id')
     // A Listing at a spot that became a Venue belongs to that Venue, not the Unlisted Venue.
-    .leftJoin('venue_candidate as spot', (join) =>
-      join.on(sql<boolean>`venue.is_unlisted AND spot.city_id = venue.city_id AND spot.place_key = place_key(listing.place_description)`),
+    .leftJoin('venue_candidate as promoted', (join) =>
+      join.on(sql<boolean>`venue.is_unlisted AND promoted.city_id = venue.city_id AND promoted.place_key = place_key(listing.place_description)`),
     )
     .select([
       'listing.id',
@@ -279,7 +279,9 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       'listing.artists',
       'fetch.source_id',
       'fetch.fetched_at',
-      sql<string>`coalesce(spot.venue_id, source.venue_id)`.as('venue_id'),
+      sql<string>`coalesce(promoted.venue_id, source.venue_id)`.as('venue_id'),
+      sql<boolean>`venue.is_unlisted AND promoted.venue_id IS NULL`.as('unlisted'),
+      'listing.place_description',
       'source.licence_class',
       'city.time_zone',
     ])
@@ -321,6 +323,8 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
           ])
           .where('concert.venue_id', '=', l.venue_id)
           .where('concert.local_date', '=', l.local_date!) // stored Listings always carry it (ListingFacts)
+          // The Unlisted Venue holds many spots: only a Concert at the same one can be the same Concert.
+          .$if(l.unlisted, (qb) => qb.where(sql<boolean>`place_key(concert.place_description) IS NOT DISTINCT FROM place_key(${l.place_description})`))
           // The Source lists a Concert once per Fetch, so one already holding a Listing of this Fetch is another Concert.
           .where(({ not, exists, selectFrom }) =>
             not(exists(selectFrom('listing').select('listing.id').whereRef('listing.concert_id', '=', 'concert.id').where('listing.fetch_id', '=', l.fetch_id))),

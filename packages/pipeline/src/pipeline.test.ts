@@ -1049,7 +1049,7 @@ describe('dedupe across Sources', () => {
     });
 
     const sessionsUrl = 'https://sessions.test/api';
-    const parkUrl = 'https://park-events.test/api';
+    const parkUrl = 'https://park-guide.test/api';
     const spotSource = (slug: string, url: string, sourceRank: 'city_listing' | 'aggregator') =>
       ({
         slug,
@@ -1061,7 +1061,7 @@ describe('dedupe across Sources', () => {
         config: { fields: { sourceKey: 'id', title: 'title', startAt: 'start', placeDescription: 'spot', latitude: 'lat', longitude: 'lon' } },
       }) as const;
     const withSpots: Registry = {
-      cities: [{ ...registry.cities[0]!, venues: [], unlistedSources: [spotSource('street-sessions', sessionsUrl, 'city_listing'), spotSource('park-events', parkUrl, 'aggregator')] }],
+      cities: [{ ...registry.cities[0]!, venues: [], unlistedSources: [spotSource('street-sessions', sessionsUrl, 'city_listing'), spotSource('park-guide', parkUrl, 'aggregator')] }],
     };
     interface Spot {
       id: string;
@@ -1071,8 +1071,8 @@ describe('dedupe across Sources', () => {
       lat?: number;
       lon?: number;
     }
-    const runSpots = (sessions: Spot[], parkEvents: Spot[] = []) =>
-      run(serve({ [sessionsUrl]: () => Response.json(sessions), [parkUrl]: () => Response.json(parkEvents) }).fetcher);
+    const runSpots = (sessions: Spot[], parkGuide: Spot[] = []) =>
+      run(serve({ [sessionsUrl]: () => Response.json(sessions), [parkUrl]: () => Response.json(parkGuide) }).fetcher);
     const candidates = () =>
       db.selectFrom('review_venue_candidates').select(['name', 'review_status', 'sources', 'concerts', 'venue']).execute();
     const concertVenues = () =>
@@ -1097,7 +1097,7 @@ describe('dedupe across Sources', () => {
 
       expect(await candidates()).toEqual([
         { name: 'Elbwiesen', review_status: 'needs_review', sources: ['street-sessions'], concerts: 1, venue: null },
-        { name: 'Alaunpark', review_status: 'accepted', sources: ['park-events', 'street-sessions'], concerts: 2, venue: 'alaunpark' },
+        { name: 'Alaunpark', review_status: 'accepted', sources: ['park-guide', 'street-sessions'], concerts: 2, venue: 'alaunpark' },
       ]);
       expect(await concertVenues()).toEqual([
         { title: 'Buskers', venue: 'alaunpark', review_reasons: [shaky] },
@@ -1112,6 +1112,22 @@ describe('dedupe across Sources', () => {
           .select(['venue.name', 'venue.latitude', 'venue.longitude', 'venue.review_status', 'source.slug as source', 'venue.licence_class'])
           .execute(),
       ).toEqual([{ name: 'Alaunpark', latitude: 51.0688, longitude: 13.7612, review_status: 'accepted', source: 'street-sessions', licence_class: 'open' }]);
+    });
+
+    it('keeps different spots on the same evening apart, and leaves a spot without coordinates to the founder', async () => {
+      await loadRegistry(db, withSpots);
+      await runSpots(
+        [{ id: 's1', title: 'Buskers', start: '2099-06-01 18:00', spot: 'Innenstadt' }],
+        [
+          { id: 'p1', title: 'Buskers', start: '2099-06-01 18:00', spot: 'Alaunpark' },
+          { id: 'p2', title: 'Street Choir', start: '2099-06-02 18:00', spot: 'Innenstadt' },
+        ],
+      );
+
+      expect(await candidates()).toEqual([
+        { name: 'Alaunpark', review_status: 'needs_review', sources: ['park-guide'], concerts: 1, venue: null },
+        { name: 'Innenstadt', review_status: 'needs_review', sources: ['park-guide', 'street-sessions'], concerts: 2, venue: null }, // vague, so no Venue yet
+      ]);
     });
 
     it('promotes a recurring spot to a Venue once the founder accepts it, with its Concerts, past and future', async () => {
