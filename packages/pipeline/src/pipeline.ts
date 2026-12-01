@@ -18,6 +18,7 @@ import { readJsonApi } from './readers/jsonapi.ts';
 import { readJsonLd } from './readers/jsonld.ts';
 import { readRss } from './readers/rss.ts';
 import { politeClient, decodeBody, responseOptOut } from './polite.ts';
+import { deleteExpiredFetches, retireSource } from './retention.ts';
 
 /** URL → response, like global `fetch`. Politeness, robots/TDM checks and conditional requests sit in front of it. */
 export type Fetcher = (url: string, init: { headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
@@ -58,6 +59,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<FetchOutcome[]> {
   const outcomes = await fetchSources(deps);
   await extractFetches(deps);
   await dedupeListings(deps);
+  await deleteExpiredFetches(deps);
   return outcomes;
 }
 
@@ -100,13 +102,11 @@ export async function fetchSources(
       await db.insertInto('fetch').values({ ...base, error }).execute();
     };
     // After an opt-out we may neither keep this Source's Fetches nor fetch it again
-    // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder re-enables it.
-    // Listings cascade; Concerts stay, they're Stagepoi's own facts (ADR 0005).
+    // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder un-retires it.
     const block = async (reason: string) => {
       outcomes.push({ source: source.slug, outcome: 'blocked', error: reason });
       await db.transaction().execute(async (tx) => {
-        await tx.updateTable('source').set({ active: false }).where('id', '=', source.id).execute();
-        await tx.deleteFrom('fetch').where('source_id', '=', source.id).execute();
+        await retireSource({ db: tx }, source.slug);
         await tx.insertInto('fetch').values({ ...base, error: `blocked: ${reason}` }).execute();
       });
     };
@@ -114,7 +114,7 @@ export async function fetchSources(
     let res: Response, body: string, latest: { headers: unknown; content_hash: string | null } | undefined;
     try {
       // Conditional request against the latest stored Fetch; unchanged content is neither stored nor re-extracted.
-      // shortcut: validators and hash come from the latest stored Fetch, so once retention (#15) deletes it, unchanged content is stored again; keep the latest Fetch per Source or move them onto Source then.
+      // Retention keeps this Fetch (deleteExpiredFetches).
       latest = await db
         .selectFrom('fetch')
         .select(['headers', 'content_hash'])

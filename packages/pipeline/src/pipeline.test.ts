@@ -5,6 +5,7 @@ import { createDb } from '@stagepoi/db';
 import { testDatabaseUrl } from '@stagepoi/db/test-global-setup';
 import { loadRegistry, type Registry } from './registry.ts';
 import { dedupeListings, fetchSources, reextractFetches, runPipeline, type Fetcher } from './pipeline.ts';
+import { pinnedFetches, retireSource } from './retention.ts';
 
 const db = createDb(testDatabaseUrl);
 afterAll(() => db.destroy());
@@ -390,6 +391,7 @@ describe('pipeline run', () => {
   it('deletes stored Fetches once a Source opts out, but keeps its Concerts', async () => {
     await loadRegistry(db, registry);
     await run();
+    await db.updateTable('fetch').set({ pinned: true }).execute(); // pinned Fetches go too
     await aDayPasses();
     await run(serve({ [feedUrl]: () => new Response(ics, { headers: { 'tdm-reservation': '1' } }) }).fetcher);
 
@@ -397,11 +399,62 @@ describe('pipeline run', () => {
     expect(fetches).toEqual([{ body: null, error: 'blocked: tdm-reservation header' }]);
     expect(await db.selectFrom('listing').selectAll().execute()).toEqual([]);
     expect(await concerts()).toHaveLength(2); // Stagepoi's own extracted facts, not TDM copies (ADR 0005)
+    expect(await db.selectFrom('source').select(['active', 'retired']).execute()).toEqual([{ active: false, retired: true }]);
 
     const server = serve();
     await aDayPasses();
     await run(server.fetcher);
     expect(server.feedRequests()).toEqual([]); // the page itself opted out, so it is never requested again
+  });
+
+  it('deletes unpinned Fetches older than 90 days, but keeps each Source’s newest one and its Concerts', async () => {
+    await loadRegistry(db, registry);
+    await run();
+    await aDayPasses();
+    await run(serve({ [feedUrl]: () => new Response(ics.replace('The Testers', 'The Testers (Live)')) }).fetcher);
+    await db.updateTable('fetch').set({ fetched_at: sql<Date>`fetched_at - interval '91 days'` }).execute();
+    await aDayPasses();
+    await run(serve({ [feedUrl]: () => new Response('down', { status: 503 }) }).fetcher);
+
+    const fetches = await db.selectFrom('fetch').select(['body', 'error']).orderBy('fetched_at').execute();
+    // The newest successful Fetch stays: change detection and Concert matching still need it (ADR 0005).
+    expect(fetches).toEqual([
+      { body: expect.stringContaining('The Testers (Live)'), error: null },
+      { body: 'down', error: 'HTTP 503' },
+    ]);
+    expect(await concerts()).toHaveLength(2);
+  });
+
+  it('keeps pinned Fetches however old, and lists them for their 6-monthly review', async () => {
+    await loadRegistry(db, registry);
+    await run();
+    await db.updateTable('fetch').set({ pinned: true, fetched_at: sql<Date>`fetched_at - interval '200 days'` }).execute();
+    await aDayPasses();
+    await run(serve({ [feedUrl]: () => new Response(ics.replace('The Testers', 'The Testers (Live)')) }).fetcher);
+
+    expect(await db.selectFrom('fetch').select('id').execute()).toHaveLength(2);
+    expect(await pinnedFetches({ db })).toEqual([
+      { source: 'example-venue-ical', url: feedUrl, fetched_at: expect.any(Date), id: expect.any(String) },
+    ]);
+  });
+
+  it('deletes every Fetch of a retired Source, pinned ones too, but keeps its Concerts', async () => {
+    await loadRegistry(db, registry);
+    await run();
+    await db.updateTable('fetch').set({ pinned: true }).execute();
+    await retireSource({ db }, 'example-venue-ical');
+
+    expect(await db.selectFrom('source').select(['active', 'retired']).execute()).toEqual([{ active: false, retired: true }]);
+    // Re-enabling a retired Source means un-retiring it too: it may be fetched again only once its opt-out is gone.
+    await expect(db.updateTable('source').set({ active: true }).execute()).rejects.toThrow(/source_retired_inactive/);
+    expect(await db.selectFrom('fetch').select('id').execute()).toEqual([]);
+    expect(await db.selectFrom('listing').select('id').execute()).toEqual([]);
+    expect(await concerts()).toHaveLength(2);
+
+    const server = serve();
+    await aDayPasses();
+    await run(server.fetcher);
+    expect(server.feedRequests()).toEqual([]);
   });
 
   it('fetches each Source at most once a day', async () => {
