@@ -4,7 +4,8 @@ import { readListings } from '../pipeline.ts';
 import { readIcal } from './ical.ts';
 
 // Readers must not depend on the machine's time zone: floating and all-day values belong to the Venue's.
-process.env.TZ = 'Pacific/Kiritimati';
+// Los Angeles changes to winter time a week after Dresden, so a DST mix-up shows as an hour off.
+process.env.TZ = 'America/Los_Angeles';
 
 const fixture = (name: string) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8');
 const empty = { artists: [], ticketOffers: [], sourceTags: [] };
@@ -67,6 +68,16 @@ it('reads an iCal Fetch into Listings with their Extraction Status', async () =>
     jam('03'),
     jam('10'),
     jam('24'),
+    // Floating times recur at the same Dresden wall-clock time across the DST change; only the 7th is still ahead.
+    {
+      status: 'ok',
+      facts: {
+        ...empty,
+        sourceKey: 'folk@venue.test#2026-12-04T19:00:00.000Z',
+        title: 'Friday Folk',
+        startAt: new Date('2026-12-04T19:00:00Z'),
+      },
+    },
     {
       status: 'partial',
       facts: { ...empty, sourceKey: 'partial@venue.test', title: 'Bad Link Band', startAt: new Date('2026-12-21T19:00:00Z') },

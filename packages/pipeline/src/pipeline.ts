@@ -17,11 +17,11 @@ export interface FetchInput {
 }
 
 /** A Source reader: a Fetch → candidate Listings (raw ListingFacts). Deterministic readers and the LLM extractor alike. */
-export type Reader = (fetch: FetchInput) => Record<string, unknown>[] | Promise<Record<string, unknown>[]>;
+export type Reader = (input: FetchInput) => Record<string, unknown>[] | Promise<Record<string, unknown>[]>;
 
 /** The reader contract: Fetch → Listings, each validated and carrying its Extraction Status. */
-export const readListings = async (reader: Reader, fetch: FetchInput): Promise<ExtractedListing[]> =>
-  (await reader(fetch)).map(validateListing);
+export const readListings = async (reader: Reader, input: FetchInput): Promise<ExtractedListing[]> =>
+  (await reader(input)).map(validateListing);
 
 export interface PipelineDeps {
   db: Db;
@@ -262,7 +262,7 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
         const artist =
           (await tx.selectFrom('artist').select('id').where(sql<boolean>`${name} = ANY(name_variants)`).executeTakeFirst()) ??
           (await tx.insertInto('artist').values({ name, name_variants: [name], ...provenance }).returning('id').executeTakeFirstOrThrow());
-        await tx.insertInto('concert_artist').values({ concert_id: concertId, artist_id: artist.id }).onConflict((oc) => oc.doNothing()).execute();
+        await tx.insertInto('concert_artist').values({ concert_id: concertId, artist_id: artist.id, ...provenance }).onConflict((oc) => oc.doNothing()).execute();
         for (const url of links) {
           const { service, externalId } = externalLinkService(url);
           await tx

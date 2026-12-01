@@ -56,6 +56,8 @@ export interface Concert {
 export interface ConcertArtist {
   artist_id: string;
   concert_id: string;
+  licence_class: string;
+  source_id: string;
 }
 
 export interface ExternalLink {

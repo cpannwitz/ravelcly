@@ -39,22 +39,26 @@ export type ExtractedListing =
   | { status: 'partial'; facts: ListingFacts; error: string }
   | { status: 'failed'; sourceKey?: string; error: string };
 
-/** Validates one reader candidate, dropping invalid optional facts (a bad array item, else the whole field). */
+/** Validates one reader candidate, dropping invalid optional facts: the innermost bad list item, else the whole field. */
 export function validateListing(raw: Record<string, unknown>): ExtractedListing {
-  const first = ListingFacts.safeParse(raw);
-  if (first.success) return { status: 'ok', facts: first.data };
-  const error = z.prettifyError(first.error);
+  const asGiven = ListingFacts.safeParse(raw);
+  if (asGiven.success) return { status: 'ok', facts: asGiven.data };
+  const error = z.prettifyError(asGiven.error);
 
-  const kept: Record<string, unknown> = { ...raw };
-  for (const [key, index] of first.error.issues.map((i) => i.path)) {
-    const value = kept[key as string];
-    if (typeof index === 'number' && Array.isArray(value)) kept[key as string] = value.map((v, i) => (i === index ? undefined : v));
-    else delete kept[key as string];
+  const trimmed = structuredClone(raw);
+  const holed = new Set<unknown[]>();
+  for (const { path } of asGiven.error.issues) {
+    const at = path.findLastIndex((p) => typeof p === 'number');
+    const list = path.slice(0, at).reduce<any>((o, k) => o?.[k], trimmed);
+    if (at > 0 && Array.isArray(list)) {
+      delete list[path[at] as number]; // leaves a hole, so the other issues' indexes still hold
+      holed.add(list);
+    } else delete trimmed[path[0] as string];
   }
-  for (const [key, value] of Object.entries(kept)) if (Array.isArray(value)) kept[key] = value.filter((v) => v !== undefined);
+  for (const list of holed) list.splice(0, list.length, ...list.filter(() => true)); // filter skips holes
 
-  const second = ListingFacts.safeParse(kept);
-  if (second.success) return { status: 'partial', facts: second.data, error };
+  const withoutInvalid = ListingFacts.safeParse(trimmed);
+  if (withoutInvalid.success) return { status: 'partial', facts: withoutInvalid.data, error };
   return { status: 'failed', ...(typeof raw.sourceKey === 'string' && { sourceKey: raw.sourceKey }), error };
 }
 

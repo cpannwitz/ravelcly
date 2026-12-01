@@ -214,13 +214,14 @@ describe('pipeline run', () => {
       .selectFrom('concert')
       .innerJoin('concert_artist', 'concert_artist.concert_id', 'concert.id')
       .innerJoin('artist', 'artist.id', 'concert_artist.artist_id')
-      .select(['concert.title', 'artist.name', 'artist.name_variants', 'artist.licence_class'])
+      .innerJoin('source', 'source.id', 'concert_artist.source_id')
+      .select(['concert.title', 'artist.name', 'artist.name_variants', 'artist.licence_class', 'source.slug as source', 'concert_artist.licence_class as link_licence'])
       .orderBy(['concert.title', 'artist.name'])
       .execute();
     expect(lineups).toEqual([
-      { title: 'night-1', name: 'The Testers', name_variants: ['The Testers'], licence_class: 'open' },
-      { title: 'night-2', name: 'Testers', name_variants: ['Testers'], licence_class: 'open' },
-      { title: 'night-2', name: 'The Testers', name_variants: ['The Testers'], licence_class: 'open' },
+      { title: 'night-1', name: 'The Testers', name_variants: ['The Testers'], licence_class: 'open', source: 'example-venue-ical', link_licence: 'open' },
+      { title: 'night-2', name: 'Testers', name_variants: ['Testers'], licence_class: 'open', source: 'example-venue-ical', link_licence: 'open' },
+      { title: 'night-2', name: 'The Testers', name_variants: ['The Testers'], licence_class: 'open', source: 'example-venue-ical', link_licence: 'open' },
     ]);
     expect(await db.selectFrom('artist').select('id').execute()).toHaveLength(2);
 

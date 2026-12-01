@@ -27,9 +27,12 @@ export async function up(db: Kysely<any>): Promise<void> {
     );
     CREATE INDEX artist_name_variants ON artist USING gin (name_variants);
 
+    -- source_id and licence_class: the first Source that put the Artist on this Concert (ADR 0005).
     CREATE TABLE concert_artist (
       concert_id uuid NOT NULL REFERENCES concert(id),
       artist_id uuid NOT NULL REFERENCES artist(id),
+      source_id uuid NOT NULL REFERENCES source(id),
+      licence_class text NOT NULL CHECK (licence_class IN ('open', 'non_commercial')),
       PRIMARY KEY (concert_id, artist_id)
     );
 

@@ -8,7 +8,7 @@ it('drops only the invalid items of a list and marks the Listing partial', () =>
     title: 'The Testers',
     localDate: '2026-12-12',
     ticketOffers: [good, { url: 'https://shop.test/t', price: 12 }], // a price without its currency
-    artists: [{ name: 'The Testers', links: ['https://thetesters.bandcamp.com/'] }],
+    artists: [{ name: 'The Testers', links: ['https://thetesters.bandcamp.com/', 'not a url'] }], // the Artist stays
   });
 
   expect(result).toEqual({
