@@ -374,15 +374,18 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       'venue.is_unlisted as unlistedVenue',
       'listing.ticket_offers as ticketOffers',
       'listing.artists',
-      // The Source's latest readable Fetch is newer, lacks this Listing's key, and was made before the Concert was over.
-      // An empty or unreadable Fetch says nothing about single Concerts.
+      // The Source's latest readable Fetch is newer, lacks this Listing's key, and was made before the Concert started
+      // (its day, if all-day): feeds often take tonight's show down once it starts. An empty Fetch, or one with a Listing
+      // that failed without a key, says nothing about single Concerts.
       sql<boolean>`coalesce((
         SELECT later.fetched_at > "fetch".fetched_at
-          AND (later.fetched_at AT TIME ZONE concert.time_zone)::date <= concert.local_date
+          AND CASE WHEN concert.start_at IS NULL THEN (later.fetched_at AT TIME ZONE concert.time_zone)::date <= concert.local_date
+                   ELSE later.fetched_at < concert.start_at END
           AND NOT EXISTS (SELECT FROM listing same WHERE same.fetch_id = later.id AND same.source_key = listing.source_key)
         FROM "fetch" later
         WHERE later.source_id = "fetch".source_id
           AND EXISTS (SELECT FROM listing l WHERE l.fetch_id = later.id AND l.extraction_status <> 'failed')
+          AND NOT EXISTS (SELECT FROM listing l WHERE l.fetch_id = later.id AND l.source_key IS NULL)
         ORDER BY later.fetched_at DESC LIMIT 1
       ), false)`.as('dropped'),
     ])

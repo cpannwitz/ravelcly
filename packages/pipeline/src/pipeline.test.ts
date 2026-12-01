@@ -890,6 +890,19 @@ describe('dedupe across Sources', () => {
       expect((await statuses()).map((c) => c.lifecycle_status)).toEqual(['scheduled', 'scheduled', 'scheduled']);
     });
 
+    it('ignores a Concert dropped once it has started, or dropped only by a lower-ranked Source', async () => {
+      await loadRegistry(db, withShop);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+      const tonight = { id: 'v0', title: 'Tonight', start: `${today} 00:00` }; // started already, still today
+      await run(serveSources([tonight, a], [{ ...a, id: 's1' }]));
+      await nextDay([a], []); // the shop sold out and took it down; the Venue still lists it
+
+      expect((await statuses()).map(({ title, lifecycle_status, review_status }) => [title, lifecycle_status, review_status])).toEqual([
+        ['Tonight', 'scheduled', 'accepted'],
+        ['The Testers', 'scheduled', 'accepted'],
+      ]);
+    });
+
     it('sets the Lifecycle Status from explicit cancelled, postponed and moved wording', async () => {
       await loadRegistry(db, withShop);
       const cancelled = { id: 'v3', title: 'ABGESAGT: Gone Band', start: '2099-12-01 20:00' };
@@ -987,7 +1000,7 @@ describe('dedupe across Sources', () => {
           },
         ],
       });
-      const item = { id: 'u1', title: 'Buskers in the Park', start: '2099-06-01 18:00', spot: 'Alaunpark, by the playground', geo: { lat: 51.0688, lon: 13.7612 } };
+      const item = { id: 'u1', title: 'Buskers in the Park', start: '2099-06-01 18:00', spot: 'Alaunpark, by the playground', geo: { lat: '51.0688', lon: 13.7612 } }; // a coordinate as text or number
       await run(serve({ [sessionsUrl]: () => Response.json([item]) }).fetcher);
 
       expect(

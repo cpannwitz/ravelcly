@@ -160,8 +160,9 @@ export function resolveConcert(listings: ConcertListing[], { unclearMatch, unlis
   if (new Set(listings.map((l) => l.localDate)).size > 1) reasons.push('Sources disagree on the date');
   // shortcut: a Listing's Venue is its Source's Venue, so Sources can't disagree on it yet; compare Venues once a Source lists several.
   // The highest-ranked explicit wording wins. Never cancelled automatically: a vanished Listing may just be a broken page.
-  const explicit = ranked.flatMap((l) => explicitStatuses.find(([, wording]) => wording.test(l.title))?.[0] ?? [])[0];
-  const dropped = !explicit && listings.some((l) => l.dropped);
+  const explicitStatus = ranked.map((l) => explicitStatuses.find(([, wording]) => wording.test(l.title))?.[0]).find(Boolean);
+  // Only the highest-ranked Source counts: a ticket shop drops sold-out shows the Venue still lists.
+  const dropped = !explicitStatus && top.dropped;
   if (dropped) reasons.push('missing from the latest Fetch of a Source that listed it');
   const isOpenStage = ranked.some((l) => openStage.test(l.title));
   if (isOpenStage) reasons.push('Open Stage');
@@ -190,7 +191,7 @@ export function resolveConcert(listings: ConcertListing[], { unclearMatch, unlis
     placeDescription: top.placeDescription,
     latitude: top.latitude,
     longitude: top.longitude,
-    lifecycleStatus: explicit ?? (dropped ? 'unconfirmed' : 'scheduled'),
+    lifecycleStatus: explicitStatus ?? (dropped ? 'unconfirmed' : 'scheduled'),
     openStage: isOpenStage,
     lineupTba: isLineupTba(top.title) || top.artists.some((a) => isLineupTba(a.name)),
     reviewStatus: reasons.length ? 'needs_review' : 'accepted',

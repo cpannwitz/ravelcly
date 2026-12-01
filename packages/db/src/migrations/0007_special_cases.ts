@@ -2,6 +2,8 @@ import { sql, type Kysely } from 'kysely';
 
 // Lifecycle Status and special cases (#8): Open Stage and Lineup TBA flags, and the spot of a Concert at the
 // Unlisted Venue. Like every Concert fact, the spot comes from the highest-ranked Listing (source_id, licence_class).
+// place_description is a short extracted fact like the title ("Alaunpark, by the playground"), not the Source's
+// description text, which stays private TDM material (ADR 0005).
 export async function up(db: Kysely<any>): Promise<void> {
   await sql`
     ALTER TABLE listing

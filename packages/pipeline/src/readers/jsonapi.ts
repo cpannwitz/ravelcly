@@ -27,6 +27,8 @@ const JsonApiConfig = z.object({
   tags: z.record(path, z.string()).default({}), // path → the Source's label kind, e.g. { "categories[].name": "category" }
 });
 
+const num = (v: unknown) => (typeof v === 'string' && v.trim() ? Number(v) : v); // APIs often send "51.06"
+
 function get(v: unknown, at: string | undefined): unknown {
   if (at === undefined) return undefined;
   let cur: any = v;
@@ -62,8 +64,8 @@ export const readJsonApi: Reader = ({ body, timeZone, config }) => {
       posterUrl: text(f.posterUrl),
       description: text(f.description),
       placeDescription: text(f.placeDescription),
-      latitude: get(item, f.latitude),
-      longitude: get(item, f.longitude),
+      latitude: num(get(item, f.latitude)),
+      longitude: num(get(item, f.longitude)),
       artists: list(get(item, f.artists)).map((name) => ({ name: str(name) })),
       ticketOffers: ticketUrl ? [{ url: ticketUrl }] : [],
       sourceTags: Object.entries(tags).flatMap(([field, kind]) =>
