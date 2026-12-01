@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { createDb } from '@stagepoi/db';
 import { testDatabaseUrl } from '@stagepoi/db/test-global-setup';
 import { loadRegistry, type Registry } from './registry.ts';
-import { runPipeline, type Fetcher } from './pipeline.ts';
+import { fetchSources, runPipeline, type Fetcher } from './pipeline.ts';
 
 const db = createDb(testDatabaseUrl);
 afterAll(() => db.destroy());
@@ -68,13 +68,24 @@ END:VEVENT
 END:VCALENDAR
 `;
 
-const fakeFetcher: Fetcher = async (url) => {
-  expect(url).toBe(feedUrl);
-  return new Response(ics, { headers: { 'content-type': 'text/calendar; charset=utf-8' } });
-};
+type Route = (init: RequestInit) => Response;
+const icsRoute: Route = () => new Response(ics, { headers: { 'content-type': 'text/calendar; charset=utf-8' } });
 
-const run = (fetcher: Fetcher = fakeFetcher) =>
-  runPipeline({ db, fetcher, model: new MockLanguageModelV4() });
+/** A fake Fetcher serving fixed routes (404 otherwise) and recording every request. */
+function serve(routes: Record<string, Route> = { [feedUrl]: icsRoute }) {
+  const requests: { url: string; headers: Record<string, string>; at: number }[] = [];
+  const fetcher: Fetcher = async (url, init) => {
+    requests.push({ url, headers: { ...(init.headers as Record<string, string>) }, at: Date.now() });
+    return routes[url]?.(init) ?? new Response('not found', { status: 404 });
+  };
+  return { fetcher, requests, feedRequests: () => requests.filter((r) => r.url === feedUrl) };
+}
+
+const run = (fetcher: Fetcher = serve().fetcher) =>
+  runPipeline({ db, fetcher, model: new MockLanguageModelV4(), hostDelayMs: 0 });
+
+const aDayPasses = () =>
+  db.updateTable('source').set({ last_fetched_at: sql<Date>`last_fetched_at - interval '1 day'` }).execute();
 
 const concerts = () =>
   db
@@ -150,8 +161,10 @@ describe('pipeline run', () => {
   it('does not duplicate Concerts when the same Source is fetched again', async () => {
     await loadRegistry(db, registry);
     await run();
-    await run();
+    await aDayPasses();
+    await run(serve({ [feedUrl]: () => new Response(ics + '\n') }).fetcher); // changed content, same events
 
+    expect(await db.selectFrom('fetch').select('id').execute()).toHaveLength(2);
     expect(await concerts()).toHaveLength(2);
   });
 
@@ -164,5 +177,234 @@ describe('pipeline run', () => {
     const fetches = await db.selectFrom('fetch').select(['status', 'body', 'error']).execute();
     expect(fetches).toEqual([{ status: null, body: null, error: 'connection refused' }]);
     expect(await concerts()).toEqual([]);
+  });
+
+  it('respects a robots.txt that disallows the Source', async () => {
+    await loadRegistry(db, registry);
+    const server = serve({
+      [feedUrl]: icsRoute,
+      'https://example-venue.test/robots.txt': () => new Response('User-agent: *\nDisallow: /shows'),
+    });
+    await run(server.fetcher);
+
+    expect(server.feedRequests()).toEqual([]);
+    const fetches = await db.selectFrom('fetch').select(['body', 'error']).execute();
+    expect(fetches).toEqual([{ body: null, error: 'blocked: robots.txt disallows this URL' }]);
+    expect(await concerts()).toEqual([]);
+  });
+
+  it('sends the Stagepoi User-Agent on every request', async () => {
+    await loadRegistry(db, registry);
+    const server = serve();
+    await run(server.fetcher);
+
+    expect(server.requests.length).toBeGreaterThan(1); // opt-out files and the feed
+    for (const r of server.requests) {
+      expect(r.headers['user-agent']).toBe('Stagepoi/0.1 (+https://github.com/cpannwitz/stagepoi)');
+    }
+  });
+
+  const html = (head: string) => () =>
+    new Response(`<html><head>${head}</head><body></body></html>`, { headers: { 'content-type': 'text/html' } });
+
+  it.each<[string, Record<string, Route>]>([
+    ['robots.txt names Stagepoi', { 'https://example-venue.test/robots.txt': () => new Response('User-agent: *\nAllow: /\n\nUser-agent: Stagepoi\nDisallow: /') }],
+    ['robots.txt Content-Usage', { 'https://example-venue.test/robots.txt': () => new Response('User-agent: *\nAllow: /\nContent-Usage: train-ai=n') }],
+    ['ai.txt', { 'https://example-venue.test/ai.txt': () => new Response('User-Agent: *\nDisallow: /') }],
+    ['tdmrep.json', { 'https://example-venue.test/.well-known/tdmrep.json': () => Response.json([{ location: '/shows*', 'tdm-reservation': 1 }]) }],
+    ['tdm-reservation header', { [feedUrl]: () => new Response(ics, { headers: { 'tdm-reservation': '1' } }) }],
+    ['X-Robots-Tag noai', { [feedUrl]: () => new Response(ics, { headers: { 'x-robots-tag': 'noai, noimageai' } }) }],
+    ['tdm-reservation meta tag', { [feedUrl]: html('<meta name="tdm-reservation" content="1">') }],
+    ['robots meta noai', { [feedUrl]: html('<meta data-x="1" name="robots" content="noindex, noai">') }],
+  ])('treats %s as a TDM reservation and stores nothing', async (_, routes) => {
+    await loadRegistry(db, registry);
+    await run(serve({ [feedUrl]: icsRoute, ...routes }).fetcher);
+
+    const fetches = await db.selectFrom('fetch').select(['body', 'headers', 'error']).execute();
+    expect(fetches).toEqual([{ body: null, headers: null, error: expect.stringMatching(/^blocked: /) }]);
+    expect(await concerts()).toEqual([]);
+  });
+
+  it('fetches a Source whose opt-out files allow Stagepoi', async () => {
+    await loadRegistry(db, registry);
+    await run(
+      serve({
+        [feedUrl]: icsRoute,
+        'https://example-venue.test/robots.txt': () => new Response('User-agent: *\nDisallow: /admin\nContent-Usage: search=y'),
+        'https://example-venue.test/.well-known/tdmrep.json': () => Response.json([{ location: '/news/*', 'tdm-reservation': 1 }]),
+        'https://example-venue.test/ai.txt': () => new Response('User-Agent: *\nDisallow: /images/'),
+      }).fetcher,
+    );
+
+    expect(await concerts()).toHaveLength(2);
+  });
+
+  it('deletes stored Fetches once a Source opts out, but keeps its Concerts', async () => {
+    await loadRegistry(db, registry);
+    await run();
+    await aDayPasses();
+    await run(serve({ [feedUrl]: () => new Response(ics, { headers: { 'tdm-reservation': '1' } }) }).fetcher);
+
+    const fetches = await db.selectFrom('fetch').select(['body', 'error']).execute();
+    expect(fetches).toEqual([{ body: null, error: 'blocked: tdm-reservation header' }]);
+    expect(await db.selectFrom('listing').selectAll().execute()).toEqual([]);
+    expect(await concerts()).toHaveLength(2); // Stagepoi's own extracted facts, not TDM copies (ADR 0005)
+
+    const server = serve();
+    await aDayPasses();
+    await run(server.fetcher);
+    expect(server.feedRequests()).toEqual([]); // the page itself opted out, so it is never requested again
+  });
+
+  it('fetches each Source at most once a day', async () => {
+    await loadRegistry(db, registry);
+    const server = serve();
+    await run(server.fetcher);
+    await run(server.fetcher);
+    expect(server.feedRequests()).toHaveLength(1);
+
+    await aDayPasses();
+    await run(server.fetcher);
+    expect(server.feedRequests()).toHaveLength(2);
+  });
+
+  it('counts failed attempts towards the daily limit', async () => {
+    await loadRegistry(db, registry);
+    const server = serve({ [feedUrl]: () => new Response('oops', { status: 500 }) });
+    await run(server.fetcher);
+    await run(server.fetcher);
+
+    expect(server.feedRequests()).toHaveLength(1);
+    const fetches = await db.selectFrom('fetch').select(['status', 'error']).execute();
+    expect(fetches).toEqual([{ status: 500, error: 'HTTP 500' }]);
+  });
+
+  it('skips storing and extracting unchanged content', async () => {
+    await loadRegistry(db, registry);
+    await run();
+    await aDayPasses();
+    await run();
+
+    expect(await db.selectFrom('fetch').select('id').execute()).toHaveLength(1);
+    expect(await db.selectFrom('listing').select('id').execute()).toHaveLength(3);
+  });
+
+  it('sends conditional requests and skips a 304 Not Modified', async () => {
+    await loadRegistry(db, registry);
+    const validators = { etag: '"v1"', 'last-modified': 'Tue, 01 Dec 2026 06:00:00 GMT' };
+    const server = serve({
+      [feedUrl]: (init) => {
+        const headers = init.headers as Record<string, string>;
+        return headers['if-none-match'] === '"v1"' ? new Response(null, { status: 304 }) : new Response(ics, { headers: validators });
+      },
+    });
+    await run(server.fetcher);
+    await aDayPasses();
+    await run(server.fetcher);
+
+    expect(server.feedRequests().map((r) => [r.headers['if-none-match'], r.headers['if-modified-since']])).toEqual([
+      [undefined, undefined],
+      ['"v1"', 'Tue, 01 Dec 2026 06:00:00 GMT'],
+    ]);
+    expect(await db.selectFrom('fetch').select('id').execute()).toHaveLength(1);
+  });
+
+  const otherUrl = 'https://other-venue.test/events.ics';
+  const twoSources: Registry = {
+    cities: [
+      {
+        ...registry.cities[0]!,
+        venues: [
+          ...registry.cities[0]!.venues,
+          {
+            slug: 'other-venue',
+            name: 'Other Venue',
+            sources: [{ ...registry.cities[0]!.venues[0]!.sources[0]!, slug: 'other-venue-ical', url: otherUrl }],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('fetches a single Source on demand', async () => {
+    await loadRegistry(db, twoSources);
+    const server = serve({ [feedUrl]: icsRoute, [otherUrl]: icsRoute });
+    const outcomes = await fetchSources({ db, fetcher: server.fetcher, hostDelayMs: 0 }, { source: 'other-venue-ical' });
+
+    expect(outcomes).toEqual([{ source: 'other-venue-ical', outcome: 'stored' }]);
+    expect(server.requests.map((r) => r.url)).not.toContain(feedUrl);
+  });
+
+  it('reports each Source outcome, with the error of failed ones', async () => {
+    await loadRegistry(db, twoSources);
+    const server = serve({ [feedUrl]: icsRoute, [otherUrl]: () => new Response('down', { status: 502 }) });
+    const deps = { db, fetcher: server.fetcher, hostDelayMs: 0 };
+
+    expect(await fetchSources(deps)).toEqual(
+      expect.arrayContaining([
+        { source: 'example-venue-ical', outcome: 'stored' },
+        { source: 'other-venue-ical', outcome: 'failed', error: 'HTTP 502' },
+      ]),
+    );
+    await aDayPasses();
+    expect(await fetchSources(deps)).toEqual(
+      expect.arrayContaining([
+        { source: 'example-venue-ical', outcome: 'unchanged' },
+        { source: 'other-venue-ical', outcome: 'failed', error: 'HTTP 502' },
+      ]),
+    );
+    expect(await fetchSources(deps)).toEqual([]); // both already fetched today
+  });
+
+  it('waits between requests to the same host', async () => {
+    await loadRegistry(db, registry);
+    const server = serve();
+    await runPipeline({ db, fetcher: server.fetcher, hostDelayMs: 50 });
+
+    const gaps = server.requests.slice(1).map((r, i) => r.at - server.requests[i]!.at);
+    expect(gaps.length).toBeGreaterThan(0);
+    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(49); // timer granularity
+  });
+
+  it('records an unreachable robots.txt as a failure and keeps earlier Fetches', async () => {
+    await loadRegistry(db, registry);
+    await run();
+    await aDayPasses();
+    const server = serve({ [feedUrl]: icsRoute, 'https://example-venue.test/robots.txt': () => new Response('', { status: 503 }) });
+    await run(server.fetcher);
+
+    expect(server.feedRequests()).toEqual([]);
+    const fetches = await db.selectFrom('fetch').select(['status', 'error']).orderBy('fetched_at').execute();
+    expect(fetches).toEqual([
+      { status: 200, error: null },
+      { status: null, error: 'robots.txt is unreachable (HTTP 503)' },
+    ]);
+  });
+
+  it('checks opt-outs before following a redirect', async () => {
+    await loadRegistry(db, registry);
+    const target = 'https://example-venue.test/private/shows.ics';
+    const server = serve({
+      [feedUrl]: () => new Response(null, { status: 301, headers: { location: '/private/shows.ics' } }),
+      [target]: icsRoute,
+      'https://example-venue.test/robots.txt': () => new Response('User-agent: *\nDisallow: /private/'),
+    });
+    await run(server.fetcher);
+
+    expect(server.requests.map((r) => r.url)).not.toContain(target);
+    const fetches = await db.selectFrom('fetch').select(['body', 'error']).execute();
+    expect(fetches).toEqual([{ body: null, error: 'blocked: robots.txt disallows this URL' }]);
+  });
+
+  it('follows an allowed redirect and stores the target', async () => {
+    await loadRegistry(db, registry);
+    await run(
+      serve({
+        [feedUrl]: () => new Response(null, { status: 302, headers: { location: 'https://cdn.example-venue.test/shows.ics' } }),
+        'https://cdn.example-venue.test/shows.ics': icsRoute,
+      }).fetcher,
+    );
+
+    expect(await concerts()).toHaveLength(2);
   });
 });

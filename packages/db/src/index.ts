@@ -3,6 +3,7 @@ import { Migrator } from 'kysely/migration';
 import pg from 'pg';
 import type { DB } from './schema.ts';
 import * as m0001 from './migrations/0001_initial.ts';
+import * as m0002 from './migrations/0002_politeness.ts';
 
 export type { DB } from './schema.ts';
 export type Db = Kysely<DB>;
@@ -19,7 +20,7 @@ export function createDb(connectionString: string): Db {
 export async function migrateToLatest(db: Kysely<any>): Promise<void> {
   const migrator = new Migrator({
     db,
-    provider: { getMigrations: async () => ({ '0001_initial': m0001 }) },
+    provider: { getMigrations: async () => ({ '0001_initial': m0001, '0002_politeness': m0002 }) },
   });
   const { error } = await migrator.migrateToLatest();
   if (error) throw error;

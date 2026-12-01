@@ -80,6 +80,7 @@ export interface Source {
   format: string;
   id: Generated<string>;
   language: string;
+  last_fetched_at: Timestamp | null;
   licence_class: string;
   slug: string;
   source_rank: string;
