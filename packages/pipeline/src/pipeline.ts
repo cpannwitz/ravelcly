@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
+import { sql } from 'kysely';
 import { z } from 'zod';
 import type { LanguageModel } from 'ai';
 import { ListingFacts, localDate } from '@stagepoi/core';
 import type { Db } from '@stagepoi/db';
 import { readIcal } from './readers/ical.ts';
+import { politeClient, responseOptOut } from './polite.ts';
 
-/** URL → response. Politeness, robots/TDM checks and conditional requests sit in front of it (#3). */
-export type Fetcher = (url: string) => Promise<Response>;
+/** URL → response, like global `fetch`. Politeness, robots/TDM checks and conditional requests sit in front of it. */
+export type Fetcher = (url: string, init: { headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
 
 /** The reader contract: a Fetch body → candidate Listings, validated against ListingFacts before storing. */
 export type Reader = (body: string) => Record<string, unknown>[];
@@ -15,49 +17,121 @@ export interface PipelineDeps {
   db: Db;
   fetcher: Fetcher;
   model?: LanguageModel; // unused until the LLM extractor (#12)
+  hostDelayMs?: number; // minimum gap between requests to one host
 }
 
 const readers: Partial<Record<string, Reader>> = { ical: readIcal };
 
-export async function runPipeline(deps: PipelineDeps): Promise<void> {
-  await fetchSources(deps);
+export async function runPipeline(deps: PipelineDeps): Promise<FetchOutcome[]> {
+  const outcomes = await fetchSources(deps);
   await extractFetches(deps);
   await dedupeListings(deps);
+  return outcomes;
 }
 
-/** Fetches every active Source once and stores the response as it arrived, or the error. */
-export async function fetchSources({ db, fetcher }: PipelineDeps): Promise<void> {
-  const sources = await db
+export interface FetchOutcome {
+  source: string; // slug
+  outcome: 'stored' | 'unchanged' | 'blocked' | 'failed';
+  error?: string;
+}
+
+/**
+ * Fetches every active Source due today (or only `options.source`, for debugging) politely, and stores new
+ * content as it arrived. Failures are stored as Fetches with their error. Returns one outcome per Source fetched.
+ */
+export async function fetchSources(
+  { db, fetcher, hostDelayMs = 5000 }: PipelineDeps,
+  options: { source?: string } = {},
+): Promise<FetchOutcome[]> {
+  const client = politeClient(fetcher, hostDelayMs);
+  let query = db
     .selectFrom('source')
-    .select(['id', 'url'])
+    .select(['id', 'slug', 'url'])
     .where('active', '=', true)
     .where('format', '!=', 'newsletter')
-    .execute();
+    // At most once per calendar day (UTC), so a daily cron that fires a little early or late still fetches.
+    .where((eb) =>
+      eb.or([
+        eb('last_fetched_at', 'is', null),
+        eb('last_fetched_at', '<', sql<Date>`date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`),
+      ]),
+    );
+  if (options.source) query = query.where('slug', '=', options.source);
 
-  for (const source of sources) {
+  const outcomes: FetchOutcome[] = [];
+  for (const source of await query.execute()) {
+    // Every attempt counts, whatever its outcome.
+    await db.updateTable('source').set({ last_fetched_at: sql<Date>`now()` }).where('id', '=', source.id).execute();
     const base = { source_id: source.id, url: source.url };
+    const fail = async (error: string) => {
+      outcomes.push({ source: source.slug, outcome: 'failed', error });
+      await db.insertInto('fetch').values({ ...base, error }).execute();
+    };
+    // After an opt-out we may neither keep this Source's Fetches nor fetch it again
+    // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder re-enables it.
+    // Listings cascade; Concerts stay, they're Stagepoi's own facts (ADR 0005).
+    const block = async (reason: string) => {
+      outcomes.push({ source: source.slug, outcome: 'blocked', error: reason });
+      await db.transaction().execute(async (tx) => {
+        await tx.updateTable('source').set({ active: false }).where('id', '=', source.id).execute();
+        await tx.deleteFrom('fetch').where('source_id', '=', source.id).execute();
+        await tx.insertInto('fetch').values({ ...base, error: `blocked: ${reason}` }).execute();
+      });
+    };
+
+    let res: Response, body: string, latest: { headers: unknown; content_hash: string | null } | undefined;
     try {
-      const res = await fetcher(source.url);
-      const body = await res.text();
-      await db
-        .insertInto('fetch')
-        .values({
-          ...base,
-          status: res.status,
-          headers: Object.fromEntries(res.headers),
-          content_type: res.headers.get('content-type'),
-          body,
-          content_hash: createHash('sha256').update(body).digest('hex'),
-          error: res.ok ? null : `HTTP ${res.status}`,
-        })
-        .execute();
+      // Conditional request against the latest stored Fetch; unchanged content is neither stored nor re-extracted.
+      // shortcut: validators and hash come from the latest stored Fetch, so once retention (#15) deletes it, unchanged content is stored again; keep the latest Fetch per Source or move them onto Source then.
+      latest = await db
+        .selectFrom('fetch')
+        .select(['headers', 'content_hash'])
+        .where('source_id', '=', source.id)
+        .where('error', 'is', null)
+        .orderBy('fetched_at', 'desc')
+        .executeTakeFirst();
+      const validators = (latest?.headers ?? {}) as Record<string, string>;
+      const page = await client.page(source.url, {
+        ...(validators.etag && { 'if-none-match': validators.etag }),
+        ...(validators['last-modified'] && { 'if-modified-since': validators['last-modified'] }),
+      });
+      if ('reserved' in page) {
+        await block(page.reserved);
+        continue;
+      }
+      res = page.res;
+      body = await res.text();
     } catch (e) {
-      await db
-        .insertInto('fetch')
-        .values({ ...base, error: e instanceof Error ? e.message : String(e) })
-        .execute();
+      await fail(e instanceof Error ? e.message : String(e));
+      continue;
     }
+
+    const reservedHere = responseOptOut(res, body);
+    if (reservedHere) {
+      await block(reservedHere);
+      continue;
+    }
+    const contentHash = createHash('sha256').update(body).digest('hex');
+    if (res.status === 304 || (res.ok && contentHash === latest?.content_hash)) {
+      outcomes.push({ source: source.slug, outcome: 'unchanged' });
+      continue;
+    }
+    // A non-2xx response is stored too: its body helps debugging.
+    await db
+      .insertInto('fetch')
+      .values({
+        ...base,
+        status: res.status,
+        headers: Object.fromEntries(res.headers),
+        content_type: res.headers.get('content-type'),
+        body,
+        content_hash: contentHash,
+        error: res.ok ? null : `HTTP ${res.status}`,
+      })
+      .execute();
+    outcomes.push(res.ok ? { source: source.slug, outcome: 'stored' } : { source: source.slug, outcome: 'failed', error: `HTTP ${res.status}` });
   }
+  return outcomes;
 }
 
 /** Turns successful Fetches that haven't been extracted yet into Listings. */
