@@ -860,4 +860,165 @@ describe('dedupe across Sources', () => {
 
     expect((await concertRows()).map((c) => c.local_date)).toEqual(['2026-01-06', '2099-01-06']);
   });
+
+  describe('Lifecycle Status and special cases', () => {
+    const statuses = () =>
+      db
+        .selectFrom('concert')
+        .select(['title', 'lifecycle_status', 'review_status', 'review_reasons'])
+        .orderBy(['local_date', 'title'])
+        .execute();
+    // Far in the future, so the Concerts aren't over when they're fetched again.
+    const a = { id: 'v1', title: 'The Testers', start: '2099-12-12 20:00' };
+    const b = { id: 'v2', title: 'Other Band', start: '2099-12-13 20:00' };
+
+    it('marks a Concert missing from a fresh Fetch of its Source unconfirmed for review, never cancelled', async () => {
+      await loadRegistry(db, withShop);
+      const over = { id: 'v0', title: 'Last Year', start: '2026-01-06 20:00' };
+      await run(serveSources([over, a, b]));
+      await nextDay([b]);
+
+      expect(await statuses()).toEqual([
+        { title: 'Last Year', lifecycle_status: 'scheduled', review_status: 'accepted', review_reasons: [] }, // over, so naturally gone
+        { title: 'The Testers', lifecycle_status: 'unconfirmed', review_status: 'needs_review', review_reasons: ['missing from the latest Fetch of a Source that listed it'] },
+        { title: 'Other Band', lifecycle_status: 'scheduled', review_status: 'accepted', review_reasons: [] },
+      ]);
+
+      await nextDay([]); // an empty Fetch says nothing about single Concerts
+      expect((await statuses()).map((c) => c.lifecycle_status)).toEqual(['scheduled', 'unconfirmed', 'scheduled']);
+      await nextDay([a, b]); // back again
+      expect((await statuses()).map((c) => c.lifecycle_status)).toEqual(['scheduled', 'scheduled', 'scheduled']);
+    });
+
+    it('ignores a Concert dropped once it has started, or dropped only by a lower-ranked Source', async () => {
+      await loadRegistry(db, withShop);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+      const tonight = { id: 'v0', title: 'Tonight', start: `${today} 00:00` }; // started already, still today
+      await run(serveSources([tonight, a], [{ ...a, id: 's1' }]));
+      await nextDay([a], []); // the shop sold out and took it down; the Venue still lists it
+
+      expect((await statuses()).map(({ title, lifecycle_status, review_status }) => [title, lifecycle_status, review_status])).toEqual([
+        ['Tonight', 'scheduled', 'accepted'],
+        ['The Testers', 'scheduled', 'accepted'],
+      ]);
+    });
+
+    it('sets the Lifecycle Status from explicit cancelled, postponed and moved wording', async () => {
+      await loadRegistry(db, withShop);
+      const cancelled = { id: 'v3', title: 'ABGESAGT: Gone Band', start: '2099-12-01 20:00' };
+      await run(
+        serveSources([
+          cancelled,
+          { id: 'v4', title: 'Later Band – verschoben', start: '2099-12-02 20:00' },
+          { id: 'v5', title: 'Verlegt ins Haus B: Moving Band', start: '2099-12-03 20:00' },
+          { id: 'v6', title: 'Cancelled – Gone Too', start: '2099-12-04 20:00' },
+          { id: 'v7', title: 'Postponed: Later Too', start: '2099-12-05 20:00' },
+          { id: 'v8', title: 'Band X (moved to the big hall)', start: '2099-12-06 20:00' },
+          { id: 'v9', title: 'Die Absage-Band', start: '2099-12-07 20:00' }, // no explicit wording
+        ]),
+      );
+
+      expect((await statuses()).map(({ title, lifecycle_status, review_status }) => [title, lifecycle_status, review_status])).toEqual([
+        ['ABGESAGT: Gone Band', 'cancelled', 'accepted'],
+        ['Later Band – verschoben', 'postponed', 'accepted'],
+        ['Verlegt ins Haus B: Moving Band', 'moved', 'accepted'],
+        ['Cancelled – Gone Too', 'cancelled', 'accepted'],
+        ['Postponed: Later Too', 'postponed', 'accepted'],
+        ['Band X (moved to the big hall)', 'moved', 'accepted'],
+        ['Die Absage-Band', 'scheduled', 'accepted'],
+      ]);
+
+      await nextDay([]); // a cancelled Concert that later vanishes stays cancelled, without review
+      await nextDay([{ id: 'v9', title: 'Die Absage-Band', start: '2099-12-07 20:00' }]);
+      expect((await statuses())[0]).toEqual({ title: 'ABGESAGT: Gone Band', lifecycle_status: 'cancelled', review_status: 'accepted', review_reasons: [] });
+    });
+
+    const flags = () =>
+      db.selectFrom('concert').select(['title', 'open_stage', 'lineup_tba', 'review_status', 'review_reasons']).orderBy('local_date').execute();
+
+    it('flags an Open Stage for review', async () => {
+      await loadRegistry(db, withShop);
+      await run(
+        serveSources([
+          { id: 'v1', title: 'Open Mic Night', start: '2099-12-01 20:00' },
+          { id: 'v2', title: 'Jazz Jam Session', start: '2099-12-02 20:00', artists: ['House Trio'] }, // a host band, still open
+          { id: 'v3', title: 'Offene Bühne', start: '2099-12-03 20:00' },
+          { id: 'v4', title: 'Pearl Jam Tribute', start: '2099-12-04 20:00' },
+        ]),
+      );
+
+      expect(await flags()).toEqual([
+        { title: 'Open Mic Night', open_stage: true, lineup_tba: false, review_status: 'needs_review', review_reasons: ['Open Stage'] },
+        { title: 'Jazz Jam Session', open_stage: true, lineup_tba: false, review_status: 'needs_review', review_reasons: ['Open Stage'] },
+        { title: 'Offene Bühne', open_stage: true, lineup_tba: false, review_status: 'needs_review', review_reasons: ['Open Stage'] },
+        { title: 'Pearl Jam Tribute', open_stage: false, lineup_tba: false, review_status: 'accepted', review_reasons: [] },
+      ]);
+    });
+
+    it('keeps a Lineup TBA Concert normal, and gives it the Artists of later Listings', async () => {
+      await loadRegistry(db, withShop);
+      await run(
+        serveSources([
+          { id: 'v1', title: 'The Testers + Support', start: '2099-12-01 20:00', artists: ['The Testers', 'TBA'] },
+          { id: 'v2', title: 'Winter Night – Line-up folgt', start: '2099-12-02 20:00' },
+        ]),
+      );
+      expect(await flags()).toEqual([
+        { title: 'The Testers + Support', open_stage: false, lineup_tba: true, review_status: 'accepted', review_reasons: [] },
+        { title: 'Winter Night – Line-up folgt', open_stage: false, lineup_tba: true, review_status: 'accepted', review_reasons: [] },
+      ]);
+
+      await nextDay([
+        { id: 'v1', title: 'The Testers + Support', start: '2099-12-01 20:00', artists: ['The Testers', 'Opener'] },
+        { id: 'v2', title: 'Winter Night', start: '2099-12-02 20:00', artists: ['Late Band'] },
+      ]);
+      expect((await flags()).map((c) => c.lineup_tba)).toEqual([false, false]);
+      const lineups = await db
+        .selectFrom('concert')
+        .innerJoin('concert_artist', 'concert_artist.concert_id', 'concert.id')
+        .innerJoin('artist', 'artist.id', 'concert_artist.artist_id')
+        .select(['concert.title', 'artist.name'])
+        .orderBy(['concert.local_date', 'artist.name'])
+        .execute();
+      expect(lineups.map((r) => `${r.title}: ${r.name}`)).toEqual([
+        'The Testers + Support: Opener',
+        'The Testers + Support: The Testers', // no Artist "TBA"
+        'Winter Night: Late Band',
+      ]);
+    });
+
+    it('gives a Concert at the Unlisted Venue its own spot, and sends it to review', async () => {
+      const sessionsUrl = 'https://sessions.test/api';
+      const fields = { sourceKey: 'id', title: 'title', startAt: 'start', placeDescription: 'spot', latitude: 'geo.lat', longitude: 'geo.lon' };
+      const city = registry.cities[0]!;
+      await loadRegistry(db, {
+        cities: [
+          {
+            ...city,
+            venues: [],
+            unlistedSources: [{ slug: 'street-sessions', format: 'json_api', url: sessionsUrl, sourceRank: 'city_listing', language: 'de', licenceClass: 'open', config: { fields } }],
+          },
+        ],
+      });
+      const item = { id: 'u1', title: 'Buskers in the Park', start: '2099-06-01 18:00', spot: 'Alaunpark, by the playground', geo: { lat: '51.0688', lon: 13.7612 } }; // a coordinate as text or number
+      await run(serve({ [sessionsUrl]: () => Response.json([item]) }).fetcher);
+
+      expect(
+        await db
+          .selectFrom('concert')
+          .innerJoin('venue', 'venue.id', 'concert.venue_id')
+          .select(['venue.slug as venue', 'place_description', 'concert.latitude', 'concert.longitude', 'concert.review_status', 'review_reasons'])
+          .execute(),
+      ).toEqual([
+        {
+          venue: 'dresden-unlisted',
+          place_description: 'Alaunpark, by the playground',
+          latitude: 51.0688,
+          longitude: 13.7612,
+          review_status: 'needs_review',
+          review_reasons: ['at the Unlisted Venue', "single shaky Listing: not the Venue's own Source"],
+        },
+      ]);
+    });
+  });
 });

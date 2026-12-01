@@ -20,9 +20,14 @@ const JsonApiConfig = z.object({
     description: path.optional(),
     artists: path.optional(), // to Artist names
     ticketUrl: path.optional(),
+    placeDescription: path.optional(), // the spot, for a Source of the Unlisted Venue
+    latitude: path.optional(),
+    longitude: path.optional(),
   }),
   tags: z.record(path, z.string()).default({}), // path → the Source's label kind, e.g. { "categories[].name": "category" }
 });
+
+const num = (v: unknown) => (typeof v === 'string' && v.trim() ? Number(v) : v); // APIs often send "51.06"
 
 function get(v: unknown, at: string | undefined): unknown {
   if (at === undefined) return undefined;
@@ -58,6 +63,9 @@ export const readJsonApi: Reader = ({ body, timeZone, config }) => {
       sourceUrl: text(f.sourceUrl),
       posterUrl: text(f.posterUrl),
       description: text(f.description),
+      placeDescription: text(f.placeDescription),
+      latitude: num(get(item, f.latitude)),
+      longitude: num(get(item, f.longitude)),
       artists: list(get(item, f.artists)).map((name) => ({ name: str(name) })),
       ticketOffers: ticketUrl ? [{ url: ticketUrl }] : [],
       sourceTags: Object.entries(tags).flatMap(([field, kind]) =>

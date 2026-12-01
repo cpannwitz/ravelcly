@@ -44,9 +44,14 @@ export interface City {
 export interface Concert {
   end_at: Timestamp | null;
   id: Generated<string>;
+  latitude: number | null;
   licence_class: string | null;
   lifecycle_status: Generated<string>;
+  lineup_tba: Generated<boolean>;
   local_date: string;
+  longitude: number | null;
+  open_stage: Generated<boolean>;
+  place_description: string | null;
   review_reasons: Generated<string[]>;
   review_status: Generated<string>;
   source_id: string | null;
@@ -105,7 +110,10 @@ export interface Listing {
   extraction_status: string;
   fetch_id: string;
   id: Generated<string>;
+  latitude: number | null;
   local_date: string | null;
+  longitude: number | null;
+  place_description: string | null;
   poster_url: string | null;
   source_key: string | null;
   source_tags: Generated<Json>;
