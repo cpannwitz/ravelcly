@@ -1,0 +1,43 @@
+# Stagepoi
+
+Find local live music, from the smallest pub gig to festivals. See [docs/VISION.md](docs/VISION.md) and [GLOSSARY.md](GLOSSARY.md).
+
+## Setup
+
+Needs Node 26+, pnpm and Docker.
+
+```sh
+pnpm install
+cp .env.example .env
+pnpm db:up        # Postgres in Docker
+pnpm db:migrate
+pnpm seed         # loads registry/venues.json
+```
+
+`pnpm typecheck` and `pnpm test` check the code.
+
+## The daily run
+
+`pnpm run run` fetches every Source due today, extracts Listings, merges them into Concerts and deletes expired Fetches. Each Source is fetched at most once per calendar day (UTC). Running it again the same day fetches nothing new.
+
+After each run it prints a summary:
+
+```
+Sources:  14 fetched (3 new, 10 unchanged, 1 failed, 0 blocked)
+Listings: 42 created, 2 failed
+Concerts: 5 new, 3 updated, 12 needing review in total
+LLM cost: $0.00
+```
+
+Failed and blocked Sources follow as a table with their errors. A blocked Source has opted out and is retired (`docs/legal/tdm-text-and-data-mining.md`). The run exits with code 1 when any Source failed or was blocked. The other Sources still run.
+
+### Cron
+
+Run it once a day from the repo, with Postgres up. Cron starts with a bare `PATH`, so set it to the folders of both `node` and `pnpm` (`dirname $(which node)` and `dirname $(which pnpm)`; with nvm or fnm they differ):
+
+```cron
+PATH=/opt/homebrew/bin:/usr/bin:/bin
+0 6 * * * cd /path/to/stagepoi && pnpm run run >> "$HOME/stagepoi-run.log" 2>&1 || echo "stagepoi run failed: see ~/stagepoi-run.log"
+```
+
+Add it with `crontab -e`. The CLI reads `.env` from the repo root. Output goes to the log. The `|| echo` line runs on a non-zero exit, and cron mails its output when local mail is set up. A Mac must be awake at 06:00, or the run is skipped that day.

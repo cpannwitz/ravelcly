@@ -557,6 +557,28 @@ describe('pipeline run', () => {
     expect(await fetchSources(deps)).toEqual([]); // both already fetched today
   });
 
+  it('sums up each run: Sources, Listings, Concerts and LLM cost', async () => {
+    await loadRegistry(db, twoSources);
+    const down = () => new Response('down', { status: 502 });
+    const summary = await runPipeline({ db, fetcher: serve({ [feedUrl]: icsRoute, [otherUrl]: down }).fetcher, hostDelayMs: 0 });
+
+    expect(summary).toEqual({
+      sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
+      failures: [{ source: 'other-venue-ical', outcome: 'failed', error: 'HTTP 502' }],
+      listings: { created: 2, failed: 1 },
+      concerts: { new: 2, updated: 0, needingReview: 0 },
+      llmCostUsd: 0,
+    });
+
+    await aDayPasses();
+    const renamed: Route = () => new Response(ics.replace('SUMMARY:The Testers', 'SUMMARY:The Testers (acoustic)'));
+    expect(await runPipeline({ db, fetcher: serve({ [feedUrl]: renamed, [otherUrl]: down }).fetcher, hostDelayMs: 0 })).toMatchObject({
+      sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
+      listings: { created: 2, failed: 1 },
+      concerts: { new: 0, updated: 1, needingReview: 0 },
+    });
+  });
+
   it('waits between requests to the same host', async () => {
     await loadRegistry(db, registry);
     const server = serve();
