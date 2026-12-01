@@ -20,7 +20,7 @@ To follow up on an open PR (review fixes, CI failures), repeat steps 2–6 with 
 ## Shared state between worktrees
 
 - **Stash.** All worktrees share one stash stack, so another session may pop your entry. Set work aside with a WIP commit on your branch instead.
-- **Postgres.** One container serves every worktree. Run `pnpm db:up` and `docker compose` from the main checkout: Compose names the project after the directory, so from a worktree it starts a second stack that collides on port 5432.
+- **Postgres.** One container serves every worktree. Run `pnpm db:up` and `docker compose` from the main checkout: Compose names the project after the directory, so from a worktree it starts a second stack that collides on port 5432. Cloud sessions (claude.ai/code) have no such container: `scripts/cloud-setup.sh` starts a local Postgres with the same role and databases at session start.
 
 ## Conflicts that worktrees don't prevent
 
