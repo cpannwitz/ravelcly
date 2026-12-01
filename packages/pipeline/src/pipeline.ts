@@ -14,6 +14,7 @@ import {
   type ListingFacts,
 } from '@stagepoi/core';
 import type { Db } from '@stagepoi/db';
+import { readHtml } from './readers/html.ts';
 import { readIcal } from './readers/ical.ts';
 import { readJsonApi } from './readers/jsonapi.ts';
 import { readJsonLd } from './readers/jsonld.ts';
@@ -28,6 +29,7 @@ export type Fetcher = (url: string, init: { headers: Record<string, string>; red
 /** What a reader sees of a Fetch. `timeZone` is the Venue's, for times the Source gives without one. */
 export interface FetchInput {
   body: string;
+  url?: string; // where the body came from, for links relative to it
   fetchedAt: Date;
   timeZone: string;
   config?: unknown; // the Source's reader config, e.g. a JSON API's field paths
@@ -55,7 +57,7 @@ export interface PipelineDeps {
   hostDelayMs?: number; // minimum gap between requests to one host
 }
 
-const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi };
+const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi, html: readHtml };
 
 export async function runPipeline(deps: PipelineDeps): Promise<FetchOutcome[]> {
   const outcomes = await fetchSources(deps);
@@ -174,7 +176,7 @@ const fetchesToRead = (db: Db) =>
     .innerJoin('source', 'source.id', 'fetch.source_id')
     .innerJoin('venue', 'venue.id', 'source.venue_id')
     .innerJoin('city', 'city.id', 'venue.city_id')
-    .select(['fetch.id', 'fetch.body', 'fetch.fetched_at', 'fetch.source_id', 'source.format', 'source.language', 'source.licence_class', 'source.config', 'city.time_zone'])
+    .select(['fetch.id', 'fetch.body', 'fetch.url', 'fetch.fetched_at', 'fetch.source_id', 'source.format', 'source.language', 'source.licence_class', 'source.config', 'city.time_zone'])
     .where('fetch.error', 'is', null);
 type FetchToRead = Awaited<ReturnType<ReturnType<typeof fetchesToRead>['execute']>>[number];
 
@@ -204,7 +206,7 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
   const reader = readers[f.format];
   if (!reader || f.body === null) return; // no reader for this format yet
 
-  const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
+  const listings = await readListings(reader, { body: f.body, url: f.url, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
   await db.transaction().execute(async (tx) => {
     const replaced = await tx.deleteFrom('listing').where('fetch_id', '=', f.id).returning(['source_key', 'concert_id']).execute();
     // A Listing whose source key changed finds its old Concert again through the identity rule in dedupe.
