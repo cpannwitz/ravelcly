@@ -23,6 +23,14 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Artist {
+  id: Generated<string>;
+  licence_class: string;
+  name: string;
+  name_variants: string[];
+  source_id: string;
+}
+
 export interface City {
   country: string;
   id: Generated<string>;
@@ -39,10 +47,26 @@ export interface Concert {
   review_reasons: Generated<string[]>;
   review_status: Generated<string>;
   source_url: string | null;
-  start_at: Timestamp;
+  start_at: Timestamp | null;
   time_zone: string;
   title: string;
   venue_id: string;
+}
+
+export interface ConcertArtist {
+  artist_id: string;
+  concert_id: string;
+}
+
+export interface ExternalLink {
+  artist_id: string;
+  external_id: string | null;
+  id: Generated<string>;
+  licence_class: string;
+  service: string;
+  source_id: string;
+  status: Generated<string>;
+  url: string;
 }
 
 export interface Fetch {
@@ -61,17 +85,22 @@ export interface Fetch {
 }
 
 export interface Listing {
+  artists: Generated<Json>;
   concert_id: string | null;
   description: string | null;
+  doors_at: Timestamp | null;
   end_at: Timestamp | null;
   extraction_error: string | null;
   extraction_status: string;
   fetch_id: string;
   id: Generated<string>;
   local_date: string | null;
+  poster_url: string | null;
   source_key: string | null;
+  source_tags: Generated<Json>;
   source_url: string | null;
   start_at: Timestamp | null;
+  ticket_offers: Generated<Json>;
   title: string | null;
 }
 
@@ -101,8 +130,11 @@ export interface Venue {
 }
 
 export interface DB {
+  artist: Artist;
   city: City;
   concert: Concert;
+  concert_artist: ConcertArtist;
+  external_link: ExternalLink;
   fetch: Fetch;
   listing: Listing;
   source: Source;

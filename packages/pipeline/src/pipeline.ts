@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
-import { z } from 'zod';
 import type { LanguageModel } from 'ai';
-import { ListingFacts, localDate } from '@stagepoi/core';
+import { externalLinkService, localDate, validateListing, type ExtractedListing, type ListingFacts } from '@stagepoi/core';
 import type { Db } from '@stagepoi/db';
 import { readIcal } from './readers/ical.ts';
 import { politeClient, responseOptOut } from './polite.ts';
@@ -10,8 +9,19 @@ import { politeClient, responseOptOut } from './polite.ts';
 /** URL → response, like global `fetch`. Politeness, robots/TDM checks and conditional requests sit in front of it. */
 export type Fetcher = (url: string, init: { headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
 
-/** The reader contract: a Fetch body → candidate Listings, validated against ListingFacts before storing. */
-export type Reader = (body: string) => Record<string, unknown>[];
+/** What a reader sees of a Fetch. `timeZone` is the Venue's, for times the Source gives without one. */
+export interface FetchInput {
+  body: string;
+  fetchedAt: Date;
+  timeZone: string;
+}
+
+/** A Source reader: a Fetch → candidate Listings (raw ListingFacts). Deterministic readers and the LLM extractor alike. */
+export type Reader = (fetch: FetchInput) => Record<string, unknown>[] | Promise<Record<string, unknown>[]>;
+
+/** The reader contract: Fetch → Listings, each validated and carrying its Extraction Status. */
+export const readListings = async (reader: Reader, fetch: FetchInput): Promise<ExtractedListing[]> =>
+  (await reader(fetch)).map(validateListing);
 
 export interface PipelineDeps {
   db: Db;
@@ -141,7 +151,7 @@ export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<
     .innerJoin('source', 'source.id', 'fetch.source_id')
     .innerJoin('venue', 'venue.id', 'source.venue_id')
     .innerJoin('city', 'city.id', 'venue.city_id')
-    .select(['fetch.id', 'fetch.body', 'source.format', 'city.time_zone'])
+    .select(['fetch.id', 'fetch.body', 'fetch.fetched_at', 'source.format', 'source.language', 'city.time_zone'])
     .where('fetch.extracted_at', 'is', null)
     .where('fetch.error', 'is', null)
     .execute();
@@ -150,27 +160,28 @@ export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<
     const reader = readers[f.format];
     if (!reader || f.body === null) continue; // no reader for this format yet
 
-    const rows = reader(f.body).map((raw) => {
-      const parsed = ListingFacts.safeParse(raw);
-      if (!parsed.success) {
-        return {
-          fetch_id: f.id,
-          extraction_status: 'failed',
-          extraction_error: z.prettifyError(parsed.error),
-          source_key: typeof raw.sourceKey === 'string' ? raw.sourceKey : null,
-        };
+    const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone });
+    const rows = listings.map((l) => {
+      if (l.status === 'failed') {
+        return { fetch_id: f.id, extraction_status: l.status, extraction_error: l.error, source_key: l.sourceKey ?? null };
       }
-      const l = parsed.data;
+      const { facts } = l;
       return {
         fetch_id: f.id,
-        extraction_status: 'ok',
-        source_key: l.sourceKey,
-        title: l.title,
-        local_date: localDate(l.startAt, f.time_zone),
-        start_at: l.startAt,
-        end_at: l.endAt ?? null,
-        source_url: l.sourceUrl ?? null,
-        description: l.description ?? null,
+        extraction_status: l.status,
+        extraction_error: l.status === 'partial' ? l.error : null,
+        source_key: facts.sourceKey,
+        title: facts.title,
+        local_date: facts.localDate ?? localDate(facts.startAt!, f.time_zone), // ListingFacts needs one of them
+        start_at: facts.startAt ?? null,
+        end_at: facts.endAt ?? null,
+        doors_at: facts.doorsAt ?? null,
+        source_url: facts.sourceUrl ?? null,
+        poster_url: facts.posterUrl ?? null,
+        description: facts.description ?? null,
+        artists: JSON.stringify(facts.artists),
+        ticket_offers: JSON.stringify(facts.ticketOffers),
+        source_tags: JSON.stringify(facts.sourceTags.map((t) => ({ ...t, language: f.language }))),
       };
     });
 
@@ -200,11 +211,13 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       'listing.start_at',
       'listing.end_at',
       'listing.source_url',
+      'listing.artists',
       'fetch.source_id',
       'source.venue_id',
+      'source.licence_class',
       'city.time_zone',
     ])
-    .where('listing.extraction_status', '=', 'ok')
+    .where('listing.extraction_status', 'in', ['ok', 'partial'])
     .where('listing.concert_id', 'is', null)
     .orderBy('fetch.fetched_at')
     .execute();
@@ -227,10 +240,10 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
             .insertInto('concert')
             .values({
               venue_id: l.venue_id,
-              // ok Listings always carry these (ListingFacts)
+              // stored Listings always carry these (ListingFacts)
               title: l.title!,
               local_date: l.local_date!,
-              start_at: l.start_at!,
+              start_at: l.start_at,
               end_at: l.end_at,
               time_zone: l.time_zone,
               source_url: l.source_url,
@@ -242,6 +255,23 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
         ).id;
 
       await tx.updateTable('listing').set({ concert_id: concertId }).where('id', '=', l.id).execute();
+
+      // shortcut: an Artist is found only by an exact name variant; Artist matching and merging come later (spec #1).
+      const provenance = { source_id: l.source_id, licence_class: l.licence_class };
+      for (const { name, links } of l.artists as ListingFacts['artists']) {
+        const artist =
+          (await tx.selectFrom('artist').select('id').where(sql<boolean>`${name} = ANY(name_variants)`).executeTakeFirst()) ??
+          (await tx.insertInto('artist').values({ name, name_variants: [name], ...provenance }).returning('id').executeTakeFirstOrThrow());
+        await tx.insertInto('concert_artist').values({ concert_id: concertId, artist_id: artist.id }).onConflict((oc) => oc.doNothing()).execute();
+        for (const url of links) {
+          const { service, externalId } = externalLinkService(url);
+          await tx
+            .insertInto('external_link')
+            .values({ artist_id: artist.id, service, external_id: externalId, url, ...provenance })
+            .onConflict((oc) => oc.doNothing())
+            .execute();
+        }
+      }
     });
   }
 }
