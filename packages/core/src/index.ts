@@ -77,3 +77,88 @@ export function externalLinkService(url: string): { service: string; externalId:
 export function localDate(instant: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(instant);
 }
+
+const sameConcertWindowMs = 2 * 60 * 60 * 1000; // "start within about 2 hours" (spec #1)
+
+/**
+ * The identity rule. The caller passes only Concerts at the Listing's Venue on its local date; of those, one starting
+ * within about 2 hours is the same Concert, and Artist names break ties. Without both starts, only a shared Artist
+ * matches. Returns the matching Concert, the Concerts the rule can't decide between (for the LLM judge), or null
+ * for a new Concert.
+ */
+export function matchConcert(
+  listing: { startAt: Date | null; artists: string[] },
+  concerts: { id: string; startAt: Date | null; artists: string[] }[],
+): { match: string } | { unclear: string[] } | null {
+  const names = (artists: string[]) => new Set(artists.map((n) => n.trim().toLowerCase()));
+  const mine = names(listing.artists);
+  const near = concerts.flatMap((c) => {
+    const gap = listing.startAt && c.startAt ? Math.abs(listing.startAt.getTime() - c.startAt.getTime()) : null;
+    if (gap !== null && gap > sameConcertWindowMs) return [];
+    const theirs = names(c.artists);
+    const shared = [...mine].some((n) => theirs.has(n));
+    return [{ id: c.id, shared, match: shared || (gap !== null && (mine.size === 0 || theirs.size === 0)) }];
+  });
+  const byArtist = near.filter((c) => c.shared);
+  const best = byArtist.length ? byArtist : near.some((c) => c.match) ? near.filter((c) => c.match) : near;
+  if (best.length === 1 && best[0]!.match) return { match: best[0]!.id };
+  return best.length ? { unclear: best.map((c) => c.id) } : null;
+}
+
+const sourceRanks = ['venue', 'ticket_shop', 'city_listing', 'aggregator'];
+
+/** One Source's latest Listing of a Concert, with what Source Rank and Review Status need. */
+export interface ConcertListing {
+  sourceId: string;
+  sourceRank: string;
+  licenceClass: string;
+  venueId: string;
+  fetchedAt: Date;
+  extractionStatus: string;
+  title: string;
+  localDate: string;
+  startAt: Date | null;
+  endAt: Date | null;
+  sourceUrl: string | null;
+  ticketOffers: ListingFacts['ticketOffers'];
+}
+
+/**
+ * A Concert's facts from its Listings, one per Source: each fact from the highest Source Rank that has it, every
+ * Ticket Offer (the highest-ranked version of each URL), and a Review Status with its reasons.
+ */
+export function resolveConcert(listings: ConcertListing[], { unclearMatch }: { unclearMatch: boolean }) {
+  const ranked = listings.toSorted(
+    (a, b) => sourceRanks.indexOf(a.sourceRank) - sourceRanks.indexOf(b.sourceRank) || b.fetchedAt.getTime() - a.fetchedAt.getTime(),
+  );
+  const top = ranked[0]!;
+  const first = <K extends 'startAt' | 'endAt' | 'sourceUrl'>(k: K) => ranked.find((l) => l[k] !== null)?.[k] ?? null;
+
+  const reasons: string[] = [];
+  if (new Set(listings.map((l) => l.localDate)).size > 1) reasons.push('Sources disagree on the date');
+  if (new Set(listings.map((l) => l.venueId)).size > 1) reasons.push('Sources disagree on the Venue');
+  if (unclearMatch) reasons.push('maybe the same Concert as another one, waiting for the LLM judge');
+  if (listings.length === 1) {
+    const shaky = [
+      top.extractionStatus === 'partial' && 'partially extracted',
+      !top.startAt && 'no start time',
+      top.sourceRank !== 'venue' && "not the Venue's own Source",
+    ].filter((s) => s !== false);
+    if (shaky.length) reasons.push(`single shaky Listing: ${shaky.join(', ')}`);
+  }
+
+  const offers = new Map<string, ListingFacts['ticketOffers'][number] & { sourceId: string; licenceClass: string }>();
+  for (const l of ranked) for (const o of l.ticketOffers) if (!offers.has(o.url)) offers.set(o.url, { ...o, sourceId: l.sourceId, licenceClass: l.licenceClass });
+
+  return {
+    venueId: top.venueId,
+    title: top.title,
+    localDate: top.localDate,
+    startAt: first('startAt'),
+    endAt: first('endAt'),
+    sourceUrl: first('sourceUrl'),
+    reviewStatus: reasons.length ? 'needs_review' : 'accepted',
+    reviewReasons: reasons,
+    ticketOffers: [...offers.values()],
+  };
+}

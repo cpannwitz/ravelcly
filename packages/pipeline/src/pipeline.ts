@@ -1,7 +1,16 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'kysely';
 import type { LanguageModel } from 'ai';
-import { externalLinkService, localDate, validateListing, type ExtractedListing, type ListingFacts } from '@stagepoi/core';
+import {
+  externalLinkService,
+  localDate,
+  matchConcert,
+  resolveConcert,
+  validateListing,
+  type ConcertListing,
+  type ExtractedListing,
+  type ListingFacts,
+} from '@stagepoi/core';
 import type { Db } from '@stagepoi/db';
 import { readIcal } from './readers/ical.ts';
 import { readJsonApi } from './readers/jsonapi.ts';
@@ -195,7 +204,7 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
   const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
   await db.transaction().execute(async (tx) => {
     const replaced = await tx.deleteFrom('listing').where('fetch_id', '=', f.id).returning(['source_key', 'concert_id']).execute();
-    // shortcut: a rejoined Listing doesn't refresh its Concert's title or times, and a changed source key leaves its old Concert orphaned; Source Rank resolution (#6) should update Concerts from their Listings.
+    // A Listing whose source key changed finds its old Concert again through the identity rule in dedupe.
     const concertOf = new Map(replaced.filter((r) => r.concert_id).map((r) => [r.source_key, r.concert_id!]));
 
     for (const l of listings) {
@@ -229,13 +238,16 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
       // A rejoined Listing skips dedupe, so its Artists are linked here; a reader fix may have found new ones.
       if (concertId) await linkArtists(tx, concertId, facts.artists, { source_id: f.source_id, licence_class: f.licence_class });
     }
+    for (const id of new Set(concertOf.values())) await resolveListings(tx, id);
     await tx.updateTable('fetch').set({ extracted_at: new Date() }).where('id', '=', f.id).execute();
   });
 }
 
 /**
- * Naive dedupe: a Listing joins the Concert of an earlier Listing with the same Source and source key,
- * otherwise it creates a new Concert. Cross-Source matching comes in #6.
+ * Merges new Listings into Concerts. A Listing joins the Concert of an earlier Listing with the same Source and
+ * source key, else the Concert the identity rule matches (`matchConcert`), else a new Concert. A pair the rule
+ * can't decide gets a new Concert, recorded with its look-alikes for the LLM judge. Each touched Concert is then
+ * re-resolved from its Listings.
  */
 export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<void> {
   const listings = await db
@@ -246,6 +258,7 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
     .innerJoin('city', 'city.id', 'venue.city_id')
     .select([
       'listing.id',
+      'listing.fetch_id',
       'listing.source_key',
       'listing.title',
       'listing.local_date',
@@ -265,7 +278,8 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
 
   for (const l of listings) {
     await db.transaction().execute(async (tx) => {
-      const existing = await tx
+      const artists = l.artists as ListingFacts['artists'];
+      const sameKey = await tx
         .selectFrom('listing')
         .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
         .select('listing.concert_id')
@@ -274,31 +288,109 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
         .where('listing.concert_id', 'is not', null)
         .executeTakeFirst();
 
-      const concertId =
-        existing?.concert_id ??
-        (
-          await tx
-            .insertInto('concert')
-            .values({
-              venue_id: l.venue_id,
-              // stored Listings always carry these (ListingFacts)
-              title: l.title!,
-              local_date: l.local_date!,
-              start_at: l.start_at,
-              end_at: l.end_at,
-              time_zone: l.time_zone,
-              source_url: l.source_url,
-              // shortcut: every new Concert waits for review; the real Review Status rules come in #6
-              review_reasons: ['single Listing'],
-            })
-            .returning('id')
-            .executeTakeFirstOrThrow()
-        ).id;
+      let concertId = sameKey?.concert_id ?? null;
+      let unclear: string[] = [];
+      if (!concertId) {
+        const candidates = await tx
+          .selectFrom('concert')
+          .select([
+            'concert.id',
+            'concert.start_at as startAt',
+            sql<string[]>`array(SELECT a.name FROM concert_artist ca JOIN artist a ON a.id = ca.artist_id WHERE ca.concert_id = concert.id)`.as('artists'),
+          ])
+          .where('concert.venue_id', '=', l.venue_id)
+          .where('concert.local_date', '=', l.local_date!) // stored Listings always carry it (ListingFacts)
+          // The Source lists a Concert once per Fetch, so one already holding a Listing of this Fetch is another Concert.
+          .where(({ not, exists, selectFrom }) =>
+            not(exists(selectFrom('listing').select('listing.id').whereRef('listing.concert_id', '=', 'concert.id').where('listing.fetch_id', '=', l.fetch_id))),
+          )
+          .execute();
+        const found = matchConcert({ startAt: l.start_at, artists: artists.map((a) => a.name) }, candidates);
+        if (found && 'match' in found) concertId = found.match;
+        else unclear = found?.unclear ?? [];
+      }
+      concertId ??= (
+        await tx
+          .insertInto('concert')
+          // stored Listings always carry title and local date (ListingFacts); resolveListings sets the rest
+          .values({ venue_id: l.venue_id, title: l.title!, local_date: l.local_date!, time_zone: l.time_zone })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
+      for (const other of unclear) await tx.insertInto('concert_pair').values({ concert_id: concertId, other_concert_id: other }).execute();
 
       await tx.updateTable('listing').set({ concert_id: concertId }).where('id', '=', l.id).execute();
-
-      await linkArtists(tx, concertId, l.artists as ListingFacts['artists'], { source_id: l.source_id, licence_class: l.licence_class });
+      await linkArtists(tx, concertId, artists, { source_id: l.source_id, licence_class: l.licence_class });
+      for (const id of [concertId, ...unclear]) await resolveListings(tx, id);
     });
+  }
+}
+
+/**
+ * Updates a Concert from each Source's latest Listing of it: facts by Source Rank, Ticket Offers and Review Status.
+ * A Concert whose Listings are all gone (an opted-out Source) keeps its last facts.
+ */
+async function resolveListings(db: Db, concertId: string): Promise<void> {
+  const listings = await db
+    .selectFrom('listing')
+    .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
+    .innerJoin('source', 'source.id', 'fetch.source_id')
+    .distinctOn('fetch.source_id')
+    .select([
+      'fetch.source_id as sourceId',
+      'source.source_rank as sourceRank',
+      'source.licence_class as licenceClass',
+      'source.venue_id as venueId',
+      'fetch.fetched_at as fetchedAt',
+      'listing.extraction_status as extractionStatus',
+      'listing.title',
+      'listing.local_date as localDate',
+      'listing.start_at as startAt',
+      'listing.end_at as endAt',
+      'listing.source_url as sourceUrl',
+      'listing.ticket_offers as ticketOffers',
+    ])
+    .where('listing.concert_id', '=', concertId)
+    .orderBy('fetch.source_id')
+    .orderBy('fetch.fetched_at', 'desc')
+    .execute();
+  if (!listings.length) return;
+
+  const pair = await db
+    .selectFrom('concert_pair')
+    .select('concert_id')
+    .where((eb) => eb.or([eb('concert_id', '=', concertId), eb('other_concert_id', '=', concertId)]))
+    .executeTakeFirst();
+  // joined Listings always carry title and local date (ListingFacts)
+  const c = resolveConcert(listings as ConcertListing[], { unclearMatch: !!pair });
+  await db
+    .updateTable('concert')
+    .set({
+      venue_id: c.venueId,
+      title: c.title,
+      local_date: c.localDate,
+      start_at: c.startAt,
+      end_at: c.endAt,
+      source_url: c.sourceUrl,
+      review_status: c.reviewStatus,
+      review_reasons: c.reviewReasons,
+    })
+    .where('id', '=', concertId)
+    .execute();
+  for (const o of c.ticketOffers) {
+    const values = {
+      seller: o.seller ?? null,
+      price: o.price ?? null,
+      currency: o.currency ?? null,
+      availability: o.availability ?? null,
+      source_id: o.sourceId,
+      licence_class: o.licenceClass,
+    };
+    await db
+      .insertInto('ticket_offer')
+      .values({ ...values, concert_id: concertId, url: o.url })
+      .onConflict((oc) => oc.columns(['concert_id', 'url']).doUpdateSet(values))
+      .execute();
   }
 }
 

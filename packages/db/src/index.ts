@@ -6,6 +6,7 @@ import * as m0001 from './migrations/0001_initial.ts';
 import * as m0002 from './migrations/0002_politeness.ts';
 import * as m0003 from './migrations/0003_listing_facts.ts';
 import * as m0004 from './migrations/0004_reader_config.ts';
+import * as m0005 from './migrations/0005_dedupe.ts';
 
 export type { DB } from './schema.ts';
 export type Db = Kysely<DB>;
@@ -22,7 +23,7 @@ export function createDb(connectionString: string): Db {
 export async function migrateToLatest(db: Kysely<any>): Promise<void> {
   const migrator = new Migrator({
     db,
-    provider: { getMigrations: async () => ({ '0001_initial': m0001, '0002_politeness': m0002, '0003_listing_facts': m0003, '0004_reader_config': m0004 }) },
+    provider: { getMigrations: async () => ({ '0001_initial': m0001, '0002_politeness': m0002, '0003_listing_facts': m0003, '0004_reader_config': m0004, '0005_dedupe': m0005 }) },
   });
   const { error } = await migrator.migrateToLatest();
   if (error) throw error;
