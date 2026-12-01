@@ -44,10 +44,12 @@ export interface City {
 export interface Concert {
   end_at: Timestamp | null;
   id: Generated<string>;
+  licence_class: string | null;
   lifecycle_status: Generated<string>;
   local_date: string;
   review_reasons: Generated<string[]>;
   review_status: Generated<string>;
+  source_id: string | null;
   source_url: string | null;
   start_at: Timestamp | null;
   time_zone: string;

@@ -631,7 +631,7 @@ describe('dedupe across Sources', () => {
   };
 
   /** One Listing as a JSON API item; times are wall-clock in Dresden, or just a date. */
-  interface Gig {
+  interface Item {
     id: string;
     title: string;
     start: string;
@@ -640,23 +640,23 @@ describe('dedupe across Sources', () => {
     artists?: string[];
     tickets?: string;
   }
-  const feeds = (venue: Gig[], shop: Gig[] = []) =>
+  const serveSources = (venue: Item[], shop: Item[] = []) =>
     serve({ [venueUrl]: () => Response.json(venue), [shopUrl]: () => Response.json(shop) }).fetcher;
-  const nextDay = async (venue: Gig[], shop: Gig[] = []) => {
+  const nextDay = async (venue: Item[], shop: Item[] = []) => {
     await aDayPasses();
-    await run(feeds(venue, shop));
+    await run(serveSources(venue, shop));
   };
 
   const concertRows = () =>
     db
       .selectFrom('concert')
-      .select(['id', 'title', 'local_date', 'start_at', 'end_at', 'source_url', 'review_status', 'review_reasons'])
+      .select(['id', 'title', 'local_date', 'start_at', 'end_at', 'source_url', 'licence_class', 'review_status', 'review_reasons'])
       .orderBy(['start_at', 'title'])
       .execute();
 
   it('merges Listings of the same Concert from different Sources', async () => {
     await loadRegistry(db, withShop);
-    await run(feeds([{ id: 'v1', title: 'The Testers', start: '2026-12-12 20:00' }], [{ id: 's1', title: 'The Testers', start: '2026-12-12 19:30' }]));
+    await run(serveSources([{ id: 'v1', title: 'The Testers', start: '2026-12-12 20:00' }], [{ id: 's1', title: 'The Testers', start: '2026-12-12 19:30' }]));
 
     const rows = await concertRows();
     expect(rows).toHaveLength(1);
@@ -664,10 +664,10 @@ describe('dedupe across Sources', () => {
     expect(linked).toEqual([{ concert_id: rows[0]!.id }, { concert_id: rows[0]!.id }]);
   });
 
-  it("takes each fact from the highest Source Rank that has it, whichever Source came first", async () => {
+  it('takes the facts from the highest Source Rank, whichever Source came first', async () => {
     await loadRegistry(db, withShop);
     const shop = { id: 's1', title: 'THE TESTERS – Tour 2026', start: '2026-12-12 19:30', end: '2026-12-12 23:00', url: 'https://tickets.test/s1' };
-    await run(feeds([], [shop]));
+    await run(serveSources([], [shop]));
     await nextDay([{ id: 'v1', title: 'The Testers', start: '2026-12-12 20:00', url: 'https://example-venue.test/v1' }], [shop]);
 
     expect(await concertRows()).toEqual([
@@ -676,8 +676,9 @@ describe('dedupe across Sources', () => {
         title: 'The Testers',
         local_date: '2026-12-12',
         start_at: new Date('2026-12-12T19:00:00Z'),
-        end_at: new Date('2026-12-12T22:00:00Z'), // only the ticket shop knows it
+        end_at: null, // not mixed in from the ticket shop: all facts carry one Source and licence class
         source_url: 'https://example-venue.test/v1',
+        licence_class: 'open',
         review_status: 'accepted',
         review_reasons: [],
       },
@@ -687,7 +688,7 @@ describe('dedupe across Sources', () => {
   it('accepts a Concert several Sources agree on, or a sound one from the Venue; a single shaky Listing needs review', async () => {
     await loadRegistry(db, withShop);
     await run(
-      feeds(
+      serveSources(
         [
           { id: 'v1', title: 'Agreed', start: '2026-12-10 20:00' },
           { id: 'v2', title: 'Venue only', start: '2026-12-11 20:00' },
@@ -710,19 +711,20 @@ describe('dedupe across Sources', () => {
 
   it('sends a Concert to review when its Sources disagree on the date', async () => {
     await loadRegistry(db, withShop);
-    const venue = [{ id: 'v1', title: 'The Testers', start: '2026-12-12 20:00' }];
-    await run(feeds(venue, [{ id: 's1', title: 'The Testers', start: '2026-12-12 20:00' }]));
-    await nextDay(venue, [{ id: 's1', title: 'The Testers', start: '2026-12-13 20:00' }]);
+    // Far in the future: a key's Concert that is already over counts as an earlier night instead.
+    const venue = [{ id: 'v1', title: 'The Testers', start: '2099-12-12 20:00' }];
+    await run(serveSources(venue, [{ id: 's1', title: 'The Testers', start: '2099-12-12 20:00' }]));
+    await nextDay(venue, [{ id: 's1', title: 'The Testers', start: '2099-12-13 20:00' }]);
 
     expect((await concertRows()).map(({ local_date, review_status, review_reasons }) => ({ local_date, review_status, review_reasons }))).toEqual([
-      { local_date: '2026-12-12', review_status: 'needs_review', review_reasons: ['Sources disagree on the date'] }, // the Venue's date stands
+      { local_date: '2099-12-12', review_status: 'needs_review', review_reasons: ['Sources disagree on the date'] }, // the Venue's date stands
     ]);
   });
 
   it('keeps the Ticket Offers from all its Listings, each with its Source', async () => {
     await loadRegistry(db, withShop);
     await run(
-      feeds(
+      serveSources(
         [{ id: 'v1', title: 'The Testers', start: '2026-12-12 20:00', tickets: 'https://example-venue.test/box-office' }],
         [{ id: 's1', title: 'The Testers', start: '2026-12-12 20:00', tickets: 'https://tickets.test/s1/buy' }],
       ),
@@ -743,7 +745,7 @@ describe('dedupe across Sources', () => {
   it('lets Artist names break ties, and leaves pairs it cannot decide to the LLM judge', async () => {
     await loadRegistry(db, withShop);
     await run(
-      feeds(
+      serveSources(
         [
           { id: 'v1', title: 'Early show', start: '2026-12-12 19:00', artists: ['The Testers'] },
           { id: 'v2', title: 'Late show', start: '2026-12-12 20:30' }, // near s1 too, Artists unknown
@@ -771,28 +773,38 @@ describe('dedupe across Sources', () => {
     expect(await db.selectFrom('concert_pair').selectAll().execute()).toEqual([{ concert_id: id('Floor two'), other_concert_id: id('Floor one') }]);
   });
 
-  it('makes one Concert per night of a series, and one for an all-nighter', async () => {
+  it('makes one Concert per night of a series, and one for an all-nighter or a multi-day festival', async () => {
     await loadRegistry(db, withShop);
     const nights = (prefix: string) =>
       ['10', '11', '12'].map((d) => ({ id: `${prefix}${d}`, title: 'Residency', start: `2026-12-${d} 20:00` }));
     const allNighter = { title: 'Rave', start: '2026-12-19 23:00', end: '2026-12-20 07:00' };
-    await run(feeds([...nights('v'), { id: 'v-rave', ...allNighter }], [...nights('s'), { id: 's-rave', ...allNighter }]));
+    const festival = { id: 'v-fest', title: 'Festival', start: '2026-12-26 14:00', end: '2026-12-28 23:00' };
+    await run(serveSources([...nights('v'), { id: 'v-rave', ...allNighter }, festival], [...nights('s'), { id: 's-rave', ...allNighter }]));
 
     expect((await concertRows()).map(({ local_date, end_at, review_status }) => ({ local_date, end_at, review_status }))).toEqual([
       { local_date: '2026-12-10', end_at: null, review_status: 'accepted' },
       { local_date: '2026-12-11', end_at: null, review_status: 'accepted' },
       { local_date: '2026-12-12', end_at: null, review_status: 'accepted' },
       { local_date: '2026-12-19', end_at: new Date('2026-12-20T06:00:00Z'), review_status: 'accepted' },
+      { local_date: '2026-12-26', end_at: new Date('2026-12-28T22:00:00Z'), review_status: 'accepted' },
     ]);
     expect(await db.selectFrom('listing').select('id').where('concert_id', 'is', null).execute()).toEqual([]);
   });
 
   it('keeps one Concert when a Source changes its key for it between Fetches', async () => {
     await loadRegistry(db, withShop);
-    await run(feeds([{ id: 'https://example-venue.test/gigs#2026-12-12T20:00', title: 'The Testers', start: '2026-12-12 20:00' }]));
+    await run(serveSources([{ id: 'https://example-venue.test/gigs#2026-12-12T20:00', title: 'The Testers', start: '2026-12-12 20:00' }]));
     const [before] = await concertRows();
     await nextDay([{ id: 'https://example-venue.test/gigs/testers', title: 'The Testers', start: '2026-12-12 20:00' }]);
 
     expect(await concertRows()).toEqual([before]); // same id, nothing deleted
+  });
+
+  it('makes a new Concert when a series reuses its key for the next night', async () => {
+    await loadRegistry(db, withShop);
+    await run(serveSources([{ id: 'https://example-venue.test/jazz-tuesday', title: 'Jazz Tuesday', start: '2026-01-06 20:00' }]));
+    await nextDay([{ id: 'https://example-venue.test/jazz-tuesday', title: 'Jazz Tuesday', start: '2099-01-06 20:00' }]);
+
+    expect((await concertRows()).map((c) => c.local_date)).toEqual(['2026-01-06', '2099-01-06']);
   });
 });

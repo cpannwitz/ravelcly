@@ -6,6 +6,7 @@ import {
   localDate,
   matchConcert,
   resolveConcert,
+  sourceRanks,
   validateListing,
   type ConcertListing,
   type ExtractedListing,
@@ -238,7 +239,7 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
       // A rejoined Listing skips dedupe, so its Artists are linked here; a reader fix may have found new ones.
       if (concertId) await linkArtists(tx, concertId, facts.artists, { source_id: f.source_id, licence_class: f.licence_class });
     }
-    for (const id of new Set(concertOf.values())) await resolveListings(tx, id);
+    for (const id of new Set(concertOf.values())) await refreshConcert(tx, id);
     await tx.updateTable('fetch').set({ extracted_at: new Date() }).where('id', '=', f.id).execute();
   });
 }
@@ -267,13 +268,18 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       'listing.source_url',
       'listing.artists',
       'fetch.source_id',
+      'fetch.fetched_at',
       'source.venue_id',
       'source.licence_class',
       'city.time_zone',
     ])
     .where('listing.extraction_status', 'in', ['ok', 'partial'])
     .where('listing.concert_id', 'is', null)
+    // Higher-ranked Sources first, so the others match against their Concerts; the rest only makes the order stable.
+    .orderBy(sql`array_position(${sourceRanks}::text[], source.source_rank)`)
     .orderBy('fetch.fetched_at')
+    .orderBy('listing.start_at')
+    .orderBy('listing.source_key')
     .execute();
 
   for (const l of listings) {
@@ -282,10 +288,15 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       const sameKey = await tx
         .selectFrom('listing')
         .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
+        .innerJoin('concert', 'concert.id', 'listing.concert_id')
         .select('listing.concert_id')
         .where('fetch.source_id', '=', l.source_id)
         .where('listing.source_key', '=', l.source_key)
-        .where('listing.concert_id', 'is not', null)
+        // A key's Concert that was already over when this Fetch was made is an earlier night of a series, not a moved date.
+        .where((eb) =>
+          eb.or([eb('concert.local_date', '=', l.local_date!), eb('concert.local_date', '>=', localDate(l.fetched_at, l.time_zone))]),
+        )
+        .orderBy('fetch.fetched_at', 'desc')
         .executeTakeFirst();
 
       let concertId = sameKey?.concert_id ?? null;
@@ -312,8 +323,8 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       concertId ??= (
         await tx
           .insertInto('concert')
-          // stored Listings always carry title and local date (ListingFacts); resolveListings sets the rest
-          .values({ venue_id: l.venue_id, title: l.title!, local_date: l.local_date!, time_zone: l.time_zone })
+          // stored Listings always carry title and local date (ListingFacts); refreshConcert sets the rest
+          .values({ venue_id: l.venue_id, title: l.title!, local_date: l.local_date!, time_zone: l.time_zone, source_id: l.source_id, licence_class: l.licence_class })
           .returning('id')
           .executeTakeFirstOrThrow()
       ).id;
@@ -321,7 +332,7 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
 
       await tx.updateTable('listing').set({ concert_id: concertId }).where('id', '=', l.id).execute();
       await linkArtists(tx, concertId, artists, { source_id: l.source_id, licence_class: l.licence_class });
-      for (const id of [concertId, ...unclear]) await resolveListings(tx, id);
+      for (const id of [concertId, ...unclear]) await refreshConcert(tx, id);
     });
   }
 }
@@ -330,7 +341,7 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
  * Updates a Concert from each Source's latest Listing of it: facts by Source Rank, Ticket Offers and Review Status.
  * A Concert whose Listings are all gone (an opted-out Source) keeps its last facts.
  */
-async function resolveListings(db: Db, concertId: string): Promise<void> {
+async function refreshConcert(db: Db, concertId: string): Promise<void> {
   const listings = await db
     .selectFrom('listing')
     .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
@@ -340,7 +351,6 @@ async function resolveListings(db: Db, concertId: string): Promise<void> {
       'fetch.source_id as sourceId',
       'source.source_rank as sourceRank',
       'source.licence_class as licenceClass',
-      'source.venue_id as venueId',
       'fetch.fetched_at as fetchedAt',
       'listing.extraction_status as extractionStatus',
       'listing.title',
@@ -366,7 +376,8 @@ async function resolveListings(db: Db, concertId: string): Promise<void> {
   await db
     .updateTable('concert')
     .set({
-      venue_id: c.venueId,
+      source_id: c.sourceId,
+      licence_class: c.licenceClass,
       title: c.title,
       local_date: c.localDate,
       start_at: c.startAt,
@@ -377,6 +388,7 @@ async function resolveListings(db: Db, concertId: string): Promise<void> {
     })
     .where('id', '=', concertId)
     .execute();
+  // shortcut: an offer is never removed, even once its Source drops it; remove offers no current Listing has when stale links show up.
   for (const o of c.ticketOffers) {
     const values = {
       seller: o.seller ?? null,

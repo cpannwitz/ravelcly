@@ -105,14 +105,14 @@ export function matchConcert(
   return best.length ? { unclear: best.map((c) => c.id) } : null;
 }
 
-const sourceRanks = ['venue', 'ticket_shop', 'city_listing', 'aggregator'];
+/** Source Ranks, most authoritative first. */
+export const sourceRanks = ['venue', 'ticket_shop', 'city_listing', 'aggregator'];
 
 /** One Source's latest Listing of a Concert, with what Source Rank and Review Status need. */
 export interface ConcertListing {
   sourceId: string;
   sourceRank: string;
   licenceClass: string;
-  venueId: string;
   fetchedAt: Date;
   extractionStatus: string;
   title: string;
@@ -124,19 +124,18 @@ export interface ConcertListing {
 }
 
 /**
- * A Concert's facts from its Listings, one per Source: each fact from the highest Source Rank that has it, every
- * Ticket Offer (the highest-ranked version of each URL), and a Review Status with its reasons.
+ * A Concert's facts from its Listings, one per Source: all from the highest-ranked Listing, so they carry one Source
+ * and licence class (ADR 0005); every Ticket Offer (the highest-ranked version of each URL); and a Review Status with its reasons.
  */
 export function resolveConcert(listings: ConcertListing[], { unclearMatch }: { unclearMatch: boolean }) {
   const ranked = listings.toSorted(
     (a, b) => sourceRanks.indexOf(a.sourceRank) - sourceRanks.indexOf(b.sourceRank) || b.fetchedAt.getTime() - a.fetchedAt.getTime(),
   );
   const top = ranked[0]!;
-  const first = <K extends 'startAt' | 'endAt' | 'sourceUrl'>(k: K) => ranked.find((l) => l[k] !== null)?.[k] ?? null;
 
   const reasons: string[] = [];
   if (new Set(listings.map((l) => l.localDate)).size > 1) reasons.push('Sources disagree on the date');
-  if (new Set(listings.map((l) => l.venueId)).size > 1) reasons.push('Sources disagree on the Venue');
+  // shortcut: a Listing's Venue is its Source's Venue, so Sources can't disagree on it yet; compare Venues once a Source lists several.
   if (unclearMatch) reasons.push('maybe the same Concert as another one, waiting for the LLM judge');
   if (listings.length === 1) {
     const shaky = [
@@ -151,12 +150,13 @@ export function resolveConcert(listings: ConcertListing[], { unclearMatch }: { u
   for (const l of ranked) for (const o of l.ticketOffers) if (!offers.has(o.url)) offers.set(o.url, { ...o, sourceId: l.sourceId, licenceClass: l.licenceClass });
 
   return {
-    venueId: top.venueId,
+    sourceId: top.sourceId,
+    licenceClass: top.licenceClass,
     title: top.title,
     localDate: top.localDate,
-    startAt: first('startAt'),
-    endAt: first('endAt'),
-    sourceUrl: first('sourceUrl'),
+    startAt: top.startAt,
+    endAt: top.endAt,
+    sourceUrl: top.sourceUrl,
     reviewStatus: reasons.length ? 'needs_review' : 'accepted',
     reviewReasons: reasons,
     ticketOffers: [...offers.values()],
