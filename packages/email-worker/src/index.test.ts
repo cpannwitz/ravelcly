@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import worker from './index.ts';
 
 // Workers-only global: R2 needs a stream of known length. Node has none, so a pass-through stands in.
-(globalThis as any).FixedLengthStream ??= class extends TransformStream {
+// shortcut: it ignores the length, so a wrong rawSize only fails in the Workers runtime; use @cloudflare/vitest-pool-workers if that bites.
+(globalThis as Record<string, unknown>).FixedLengthStream ??= class extends TransformStream {
   constructor(_length: number) {
     super();
   }
@@ -11,10 +12,10 @@ afterEach(() => vi.useRealTimers());
 
 /** A fake R2 binding that keeps each object's body as text with its options. */
 function fakeBucket() {
-  const objects = new Map<string, unknown>();
+  const objects = new Map<string, { body: string; options: { customMetadata: Record<string, string> } }>();
   return {
     objects,
-    async put(key: string, value: ReadableStream, options: unknown) {
+    async put(key: string, value: ReadableStream, options: { customMetadata: Record<string, string> }) {
       objects.set(key, { body: await new Response(value).text(), options });
       return {};
     },
@@ -46,7 +47,7 @@ it('stores each raw email in R2, unparsed, with its envelope and arrival time', 
   vi.setSystemTime(new Date('2026-12-01T06:00:00Z'));
   const bucket = fakeBucket();
 
-  await worker.email(email({ 'message-id': '<42@scheune.test>' }), { NEWSLETTERS: bucket });
+  await worker.email(email({ from: 'Scheune <news@scheune.test>', 'message-id': '<42@scheune.test>' }), { NEWSLETTERS: bucket });
 
   expect([...bucket.objects]).toEqual([
     [
@@ -58,8 +59,9 @@ it('stores each raw email in R2, unparsed, with its envelope and arrival time', 
           customMetadata: {
             recipient: 'newsletters+scheune@stagepoi.com',
             sender: 'bounce@mailer.test',
-            messageId: '<42@scheune.test>',
-            arrivedAt: '2026-12-01T06:00:00.000Z',
+            from: 'Scheune <news@scheune.test>',
+            'message-id': '<42@scheune.test>',
+            'arrived-at': '2026-12-01T06:00:00.000Z',
           },
         },
       },
@@ -67,9 +69,10 @@ it('stores each raw email in R2, unparsed, with its envelope and arrival time', 
   ]);
 });
 
-it('stores an email without a Message-ID too', async () => {
+it('stores an email without a From header too, and cuts long headers to fit R2’s metadata limit', async () => {
   const bucket = fakeBucket();
-  await worker.email(email({}), { NEWSLETTERS: bucket });
-  const [stored] = bucket.objects.values() as Iterable<{ options: { customMetadata: object } }>;
-  expect(stored!.options.customMetadata).not.toHaveProperty('messageId');
+  await worker.email(email({ 'message-id': `<${'x'.repeat(5000)}@scheune.test>` }), { NEWSLETTERS: bucket });
+  const { options } = [...bucket.objects.values()][0]!;
+  expect(Object.keys(options.customMetadata)).toEqual(['recipient', 'sender', 'message-id', 'arrived-at']);
+  expect(options.customMetadata['message-id']).toHaveLength(300);
 });

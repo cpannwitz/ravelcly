@@ -26,7 +26,7 @@ Stagepoi is non-commercial, and stores external data only if its terms allow eve
 | Platform | Status | Used for | Last checked | File |
 |---|---|---|---|---|
 | Venue websites | allowed: open (facts, URLs; raw Fetches private) | primary Source | 2026-11-26 | [venue-websites.md](venue-websites.md) |
-| Venue newsletters | allowed: open (facts, URLs; raw emails private) | Source via mailbox | 2026-11-27 | [venue-newsletters.md](venue-newsletters.md) |
+| Venue newsletters | allowed: open (facts, URLs; raw emails private) | Source via Email Worker and R2 | 2026-11-27 | [venue-newsletters.md](venue-newsletters.md) |
 | Text and data mining (§44b UrhG) | allowed: raw Fetches private, TDM only, deleted when not needed; honour every opt-out | legal basis for raw Fetches, extraction, evals | 2026-11-29 | [tdm-text-and-data-mining.md](tdm-text-and-data-mining.md) |
 | SAX / cybersax.de | avoid until permission (EU database right) | safety-net crawl and Venue discovery, if permitted | 2026-11-26 | [sax-cybersax.md](sax-cybersax.md) |
 | Dresden city calendar, opendata.dresden.de | avoid (until permission) | deferred | 2026-11-26 | [dresden-city-calendar.md](dresden-city-calendar.md) |

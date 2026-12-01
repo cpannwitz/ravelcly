@@ -24,11 +24,19 @@ export interface Env {
 export default {
   async email(message: EmailMessage, env: Env): Promise<void> {
     const arrivedAt = new Date().toISOString();
-    const messageId = message.headers.get('message-id');
+    // Lower-case keys, as the S3 API returns them (x-amz-meta-*). `from` is the newsletter's own address: the envelope
+    // sender is often a bounce address that changes per email. Values are cut so all fit R2's 2 KB metadata limit.
+    const metadata = {
+      recipient: message.to,
+      sender: message.from,
+      from: message.headers.get('from'),
+      'message-id': message.headers.get('message-id'),
+      'arrived-at': arrivedAt,
+    };
     // R2 only takes a stream of known length.
     await env.NEWSLETTERS.put(`${arrivedAt}-${crypto.randomUUID()}.eml`, message.raw.pipeThrough(new FixedLengthStream(message.rawSize)), {
       httpMetadata: { contentType: 'message/rfc822' },
-      customMetadata: { recipient: message.to, sender: message.from, ...(messageId && { messageId }), arrivedAt },
+      customMetadata: Object.fromEntries(Object.entries(metadata).flatMap(([k, v]) => (v ? [[k, v.slice(0, 300)]] : []))),
     });
   },
 };

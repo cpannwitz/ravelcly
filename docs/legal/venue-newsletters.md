@@ -16,7 +16,7 @@ Source 4 of this phase: venue newsletters sent to `newsletters+<venue>@stagepoi.
 
 ## What we may store
 - **open**: extracted Concert facts, links.
-- **Private**: the raw email as a Fetch (DB only).
+- **Private**: the raw email as a Fetch (DB only), and until import in the EU R2 bucket, never public, 90 days at most ([cloudflare.md](cloudflare.md)).
 
 ## Attribution / display
 - Source link to the venue (newsletters have no public URL; link the venue site).
