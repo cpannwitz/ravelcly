@@ -10,7 +10,7 @@ import { pinnedFetches, retireSource } from './retention.ts';
 const db = createDb(testDatabaseUrl);
 afterAll(() => db.destroy());
 beforeEach(async () => {
-  await sql`TRUNCATE ticket_offer, concert_pair, external_link, concert_artist, artist, listing, concert, "fetch", source, venue, city`.execute(db);
+  await sql`TRUNCATE venue_candidate_source, venue_candidate, ticket_offer, concert_pair, external_link, concert_artist, artist, listing, concert, "fetch", source, venue, city`.execute(db);
 });
 
 const feedUrl = 'https://example-venue.test/shows.ics';
@@ -1018,6 +1018,128 @@ describe('dedupe across Sources', () => {
           review_status: 'needs_review',
           review_reasons: ['at the Unlisted Venue', "single shaky Listing: not the Venue's own Source"],
         },
+      ]);
+    });
+  });
+
+  describe('review workflow', () => {
+    const reviews = () =>
+      db.selectFrom('concert').select(['title', 'review_status', 'review_reasons']).orderBy('local_date').execute();
+    const decide = (title: string, review_decision: 'accepted' | 'rejected') =>
+      db.updateTable('concert').set({ review_decision }).where('title', '=', title).execute();
+
+    it("keeps the founder's Review Status decisions when the pipeline re-runs", async () => {
+      await loadRegistry(db, withShop);
+      const a = { id: 'v1', title: 'The Testers', start: '2099-12-12 20:00' };
+      const b = { id: 'v2', title: 'Other Band', start: '2099-12-13 20:00' };
+      const shopOnly = { id: 's3', title: 'Shop Only', start: '2099-12-14 20:00' };
+      await run(serveSources([a, b], [shopOnly]));
+      await decide('The Testers', 'rejected'); // the pipeline accepted it
+      await decide('Shop Only', 'accepted'); // the pipeline wanted a review
+
+      await nextDay([b], [shopOnly]); // The Testers dropped: the pipeline would want a review again
+      expect(await reviews()).toEqual([
+        { title: 'The Testers', review_status: 'rejected', review_reasons: ['missing from the latest Fetch of a Source that listed it'] },
+        { title: 'Other Band', review_status: 'accepted', review_reasons: [] },
+        { title: 'Shop Only', review_status: 'accepted', review_reasons: ["single shaky Listing: not the Venue's own Source"] },
+      ]);
+
+      await nextDay([a], [shopOnly]); // undecided Concerts still follow the pipeline: Other Band dropped
+      expect((await reviews()).map((c) => c.review_status)).toEqual(['rejected', 'needs_review', 'accepted']);
+    });
+
+    const sessionsUrl = 'https://sessions.test/api';
+    const parkUrl = 'https://park-events.test/api';
+    const spotSource = (slug: string, url: string, sourceRank: 'city_listing' | 'aggregator') =>
+      ({
+        slug,
+        format: 'json_api',
+        url,
+        sourceRank,
+        language: 'de',
+        licenceClass: 'open',
+        config: { fields: { sourceKey: 'id', title: 'title', startAt: 'start', placeDescription: 'spot', latitude: 'lat', longitude: 'lon' } },
+      }) as const;
+    const withSpots: Registry = {
+      cities: [{ ...registry.cities[0]!, venues: [], unlistedSources: [spotSource('street-sessions', sessionsUrl, 'city_listing'), spotSource('park-events', parkUrl, 'aggregator')] }],
+    };
+    interface Spot {
+      id: string;
+      title: string;
+      start: string;
+      spot: string;
+      lat?: number;
+      lon?: number;
+    }
+    const runSpots = (sessions: Spot[], parkEvents: Spot[] = []) =>
+      run(serve({ [sessionsUrl]: () => Response.json(sessions), [parkUrl]: () => Response.json(parkEvents) }).fetcher);
+    const candidates = () =>
+      db.selectFrom('review_venue_candidates').select(['name', 'review_status', 'sources', 'concerts', 'venue']).execute();
+    const concertVenues = () =>
+      db
+        .selectFrom('concert')
+        .innerJoin('venue', 'venue.id', 'concert.venue_id')
+        .select(['title', 'venue.slug as venue', 'review_reasons'])
+        .orderBy('local_date')
+        .execute();
+    const shaky = "single shaky Listing: not the Venue's own Source";
+
+    it('records the spots Sources report as Venue Candidates, and adds one that several Sources back as a Venue', async () => {
+      await loadRegistry(db, withSpots);
+      const park = { spot: 'Alaunpark', lat: 51.0688, lon: 13.7612 };
+      await runSpots(
+        [
+          { id: 's1', title: 'Buskers', start: '2099-06-01 18:00', ...park },
+          { id: 's2', title: 'Riverside Songs', start: '2099-06-02 18:00', spot: 'Elbwiesen' },
+        ],
+        [{ id: 'p1', title: 'Drum Circle', start: '2099-06-03 18:00', spot: ' alaunPARK ' }], // the same spot, spelt differently
+      );
+
+      expect(await candidates()).toEqual([
+        { name: 'Elbwiesen', review_status: 'needs_review', sources: ['street-sessions'], concerts: 1, venue: null },
+        { name: 'Alaunpark', review_status: 'accepted', sources: ['park-events', 'street-sessions'], concerts: 2, venue: 'alaunpark' },
+      ]);
+      expect(await concertVenues()).toEqual([
+        { title: 'Buskers', venue: 'alaunpark', review_reasons: [shaky] },
+        { title: 'Riverside Songs', venue: 'dresden-unlisted', review_reasons: ['at the Unlisted Venue', shaky] },
+        { title: 'Drum Circle', venue: 'alaunpark', review_reasons: [shaky] },
+      ]);
+      // The new Venue's facts come from the highest-ranked Source that reported the spot (ADR 0005).
+      expect(
+        await db
+          .selectFrom('venue')
+          .innerJoin('source', 'source.id', 'venue.source_id')
+          .select(['venue.name', 'venue.latitude', 'venue.longitude', 'venue.review_status', 'source.slug as source', 'venue.licence_class'])
+          .execute(),
+      ).toEqual([{ name: 'Alaunpark', latitude: 51.0688, longitude: 13.7612, review_status: 'accepted', source: 'street-sessions', licence_class: 'open' }]);
+    });
+
+    it('promotes a recurring spot to a Venue once the founder accepts it, with its Concerts, past and future', async () => {
+      await loadRegistry(db, withSpots);
+      const week = (n: number, start: string): Spot => ({ id: `w${n}`, title: 'Riverside Songs', start, spot: 'Elbwiesen' });
+      await runSpots([week(1, '2026-06-02 18:00'), week(2, '2099-06-09 18:00')]);
+      expect(await db.selectFrom('review_concerts').select(['title', 'venue', 'review_reasons', 'listings']).where('local_date', '=', '2099-06-09').execute()).toEqual([
+        {
+          title: 'Riverside Songs',
+          venue: 'Dresden (Unlisted Venue)',
+          review_reasons: ['at the Unlisted Venue', shaky],
+          listings: [
+            expect.objectContaining({ source: 'street-sessions', extraction_status: 'ok', title: 'Riverside Songs', place_description: 'Elbwiesen' }),
+          ],
+        },
+      ]);
+
+      await db.updateTable('venue_candidate').set({ review_decision: 'accepted', name: 'Elbwiesen Bühne' }).execute();
+      await aDayPasses();
+      await runSpots([week(2, '2099-06-09 18:00'), week(3, '2099-06-16 18:00')]);
+
+      expect(await concertVenues()).toEqual([
+        { title: 'Riverside Songs', venue: 'elbwiesen-buhne', review_reasons: [shaky] }, // over, but moved too
+        { title: 'Riverside Songs', venue: 'elbwiesen-buhne', review_reasons: [shaky] },
+        { title: 'Riverside Songs', venue: 'elbwiesen-buhne', review_reasons: [shaky] }, // a new week lands there directly
+      ]);
+      expect(await candidates()).toEqual([
+        { name: 'Elbwiesen Bühne', review_status: 'accepted', sources: ['street-sessions'], concerts: 3, venue: 'elbwiesen-buhne' },
       ]);
     });
   });

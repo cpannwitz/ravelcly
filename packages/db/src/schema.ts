@@ -42,6 +42,7 @@ export interface City {
 }
 
 export interface Concert {
+  auto_review_status: Generated<string>;
   end_at: Timestamp | null;
   id: Generated<string>;
   latitude: number | null;
@@ -52,6 +53,7 @@ export interface Concert {
   longitude: number | null;
   open_stage: Generated<boolean>;
   place_description: string | null;
+  review_decision: string | null;
   review_reasons: Generated<string[]>;
   review_status: Generated<string>;
   source_id: string | null;
@@ -123,6 +125,32 @@ export interface Listing {
   title: string | null;
 }
 
+export interface ReviewConcerts {
+  id: string | null;
+  lifecycle_status: string | null;
+  listings: Json | null;
+  local_date: string | null;
+  place_description: string | null;
+  review_decision: string | null;
+  review_reasons: string[] | null;
+  start_at: Timestamp | null;
+  title: string | null;
+  venue: string | null;
+}
+
+export interface ReviewVenueCandidates {
+  city: string | null;
+  concerts: number | null;
+  id: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  name: string | null;
+  review_decision: string | null;
+  review_status: string | null;
+  sources: string[] | null;
+  venue: string | null;
+}
+
 export interface Source {
   active: Generated<boolean>;
   config: Json | null;
@@ -156,10 +184,32 @@ export interface Venue {
   id: Generated<string>;
   is_unlisted: Generated<boolean>;
   latitude: number | null;
+  licence_class: string | null;
   longitude: number | null;
   name: string;
   review_status: Generated<string>;
   slug: string;
+  source_id: string | null;
+}
+
+export interface VenueCandidate {
+  auto_review_status: Generated<string>;
+  city_id: string;
+  id: Generated<string>;
+  latitude: number | null;
+  licence_class: string;
+  longitude: number | null;
+  name: string;
+  place_key: string;
+  review_decision: string | null;
+  review_status: Generated<string>;
+  source_id: string;
+  venue_id: string | null;
+}
+
+export interface VenueCandidateSource {
+  candidate_id: string;
+  source_id: string;
 }
 
 export interface DB {
@@ -171,7 +221,11 @@ export interface DB {
   external_link: ExternalLink;
   fetch: Fetch;
   listing: Listing;
+  review_concerts: ReviewConcerts;
+  review_venue_candidates: ReviewVenueCandidates;
   source: Source;
   ticket_offer: TicketOffer;
   venue: Venue;
+  venue_candidate: VenueCandidate;
+  venue_candidate_source: VenueCandidateSource;
 }
