@@ -37,7 +37,7 @@ All of this is on free plans. Cloudflare is the processor; Stagepoi is the contr
 ## What we may store
 - n/a as a data source. As a processor, R2 holds the private newsletter copies under the §44b TDM rules ([tdm-text-and-data-mining.md](tdm-text-and-data-mining.md), ADR 0005):
   - Create the bucket with the **EU jurisdiction** (`eu`). It can't be changed later, and it needs the `<account_id>.eu.r2.cloudflarestorage.com` endpoint ([data location](https://developers.cloudflare.com/r2/reference/data-location/)). Done 2026-11-30: the newsletter bucket `stagepoi-newsletters` is EU-restricted and the pipeline's token is scoped to that bucket only (Object Read & Write).
-  - Delete unpinned emails after 90 days. R2 lifecycle rules can expire objects by age, filtered by key prefix ([object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)). A single bucket-wide rule would also delete pinned emails, so pinned and unpinned emails need different prefixes, or the pipeline deletes them itself (issue #15).
+  - Delete emails after 90 days at the latest. R2 lifecycle rules can expire objects by age ([object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)). Pinning applies to Fetches in Postgres, not to R2 objects: the pipeline turns each email into a Fetch and then deletes the object (#19), so one bucket-wide rule is enough. Fetch retention is #15.
   - Never make the bucket public.
 
 ## Attribution / display

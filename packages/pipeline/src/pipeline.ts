@@ -114,6 +114,7 @@ export async function fetchSources(
     let res: Response, body: string, latest: { headers: unknown; content_hash: string | null } | undefined;
     try {
       // Conditional request against the latest stored Fetch; unchanged content is neither stored nor re-extracted.
+      // Retention keeps this Fetch (deleteExpiredFetches).
       latest = await db
         .selectFrom('fetch')
         .select(['headers', 'content_hash'])

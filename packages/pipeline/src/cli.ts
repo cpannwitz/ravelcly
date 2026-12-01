@@ -29,9 +29,9 @@ const commands = {
     if (!values.source && !values.failed) throw new Error('reextract needs --source <slug> and/or --failed');
     await reextractFetches({ db }, values);
   },
+  // fetch → extract → dedupe, then deletes unpinned Fetches older than 90 days. Cron runs this.
   run: async (db) => report(await runPipeline({ db, fetcher })),
-  // `retire <source slug>`: stops fetching a Source and deletes all its Fetches (ADR 0005). Unpinned Fetches
-  // older than 90 days are deleted by every `run`.
+  // `retire <source slug>`: stops fetching a Source and deletes all its Fetches (ADR 0005).
   retire: async (db, [source]) => {
     if (!source) throw new Error('retire needs a source slug');
     await db.transaction().execute((tx) => retireSource({ db: tx }, source));
