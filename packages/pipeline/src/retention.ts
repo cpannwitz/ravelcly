@@ -18,10 +18,10 @@ export async function deleteExpiredFetches({ db }: Pick<PipelineDeps, 'db'>): Pr
 /**
  * Retires a Source after an opt-out or when its extractor is retired: it is no longer fetched and all its
  * Fetches go, pinned ones too (ADR 0005). Listings cascade; Concerts stay, they're Stagepoi's own facts.
- * Run it in a transaction. Disabling a Source for a while is just `active = false`.
+ * Run it in a transaction. Disabling a Source for a while is just `active = false`, which keeps its Fetches.
  */
 export async function retireSource({ db }: Pick<PipelineDeps, 'db'>, slug: string): Promise<void> {
-  const source = await db.updateTable('source').set({ active: false }).where('slug', '=', slug).returning('id').executeTakeFirst();
+  const source = await db.updateTable('source').set({ active: false, retired: true }).where('slug', '=', slug).returning('id').executeTakeFirst();
   if (!source) throw new Error(`No Source with slug ${slug}`);
   await db.deleteFrom('fetch').where('source_id', '=', source.id).execute();
 }

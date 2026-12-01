@@ -399,6 +399,7 @@ describe('pipeline run', () => {
     expect(fetches).toEqual([{ body: null, error: 'blocked: tdm-reservation header' }]);
     expect(await db.selectFrom('listing').selectAll().execute()).toEqual([]);
     expect(await concerts()).toHaveLength(2); // Stagepoi's own extracted facts, not TDM copies (ADR 0005)
+    expect(await db.selectFrom('source').select(['active', 'retired']).execute()).toEqual([{ active: false, retired: true }]);
 
     const server = serve();
     await aDayPasses();
@@ -443,6 +444,9 @@ describe('pipeline run', () => {
     await db.updateTable('fetch').set({ pinned: true }).execute();
     await retireSource({ db }, 'example-venue-ical');
 
+    expect(await db.selectFrom('source').select(['active', 'retired']).execute()).toEqual([{ active: false, retired: true }]);
+    // Re-enabling a retired Source means un-retiring it too: it may be fetched again only once its opt-out is gone.
+    await expect(db.updateTable('source').set({ active: true }).execute()).rejects.toThrow(/source_retired_inactive/);
     expect(await db.selectFrom('fetch').select('id').execute()).toEqual([]);
     expect(await db.selectFrom('listing').select('id').execute()).toEqual([]);
     expect(await concerts()).toHaveLength(2);

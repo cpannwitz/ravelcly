@@ -102,7 +102,7 @@ export async function fetchSources(
       await db.insertInto('fetch').values({ ...base, error }).execute();
     };
     // After an opt-out we may neither keep this Source's Fetches nor fetch it again
-    // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder re-enables it.
+    // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder un-retires it.
     const block = async (reason: string) => {
       outcomes.push({ source: source.slug, outcome: 'blocked', error: reason });
       await db.transaction().execute(async (tx) => {

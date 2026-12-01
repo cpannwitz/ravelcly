@@ -61,6 +61,7 @@ _Avoid_: Snapshot, Crawl, Scrape
 
 **Source**:
 Anywhere Concert data is obtained from, such as a Venue's website, an RSS or iCal feed, a newsletter, or an aggregator API.
+A Source can be disabled (not fetched for a while, its Fetches kept) or retired (after an opt-out or when its extractor is retired: never fetched, all its Fetches deleted).
 _Avoid_: Feed, Provider, Integration
 
 **Listing**:

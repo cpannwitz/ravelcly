@@ -123,6 +123,7 @@ export interface Source {
   language: string;
   last_fetched_at: Timestamp | null;
   licence_class: string;
+  retired: Generated<boolean>;
   slug: string;
   source_rank: string;
   url: string;
