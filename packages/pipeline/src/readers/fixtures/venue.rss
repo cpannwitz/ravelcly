@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Venue programme</title>
+    <link>https://venue.test/</link>
+    <description>Hand-written test fixture</description>
+    <item>
+      <title>The Testers</title>
+      <link>https://venue.test/gigs/1</link>
+      <guid isPermaLink="false">gig-1</guid>
+      <pubDate>Sat, 12 Dec 2026 20:00:00 +0100</pubDate>
+      <description>Indie rock from Leipzig.</description>
+      <category>Indie</category>
+      <category>Konzert</category>
+      <enclosure url="https://venue.test/posters/1.jpg" type="image/jpeg" length="1234"/>
+    </item>
+    <item>
+      <title>Floating Folk</title>
+      <link>https://venue.test/gigs/2</link>
+      <pubDate>Sun, 13 Dec 2026 19:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[<p>Folk <b>night</b>.</p>]]></content:encoded>
+      <media:content url="https://venue.test/posters/2.png" medium="image"/>
+    </item>
+    <item>
+      <title>No Date Night</title>
+      <guid>gig-3</guid>
+    </item>
+  </channel>
+</rss>

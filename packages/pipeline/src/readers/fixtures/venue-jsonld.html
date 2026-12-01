@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<title>Programm</title>
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "MusicVenue", "name": "Venue" }
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MusicEvent",
+  "@id": "https://venue.test/gigs/1#event",
+  "name": "The Testers",
+  "url": "https://venue.test/gigs/1",
+  "startDate": "2026-12-12T20:00:00+01:00",
+  "endDate": "2026-12-12T23:00:00+01:00",
+  "doorTime": "19:00",
+  "description": "Indie rock from Leipzig.",
+  "image": { "@type": "ImageObject", "url": "https://venue.test/posters/1.jpg" },
+  "performer": [
+    { "@type": "MusicGroup", "name": "The Testers", "url": "https://thetesters.test/", "sameAs": ["https://musicbrainz.org/artist/f1b3a1e6-5c3a-4b5e-9d1a-2a3b4c5d6e7f"] },
+    { "@type": "Person", "name": "Support Act" }
+  ],
+  "offers": [
+    { "@type": "Offer", "url": "https://tickets.test/1", "price": "15,50", "priceCurrency": "EUR", "availability": "https://schema.org/InStock", "seller": { "@type": "Organization", "name": "tixforgigs" } },
+    { "@type": "Offer", "url": "https://tickets.test/1-door", "availability": "SoldOut" }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{ "this is": not json }
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Event", "name": "Floating Folk", "url": "https://venue.test/", "startDate": "2026-12-13T20:00", "image": "https://venue.test/posters/2.png" },
+    { "@type": "Event", "name": "Lenient Dates", "url": "https://venue.test/", "startDate": "2026-11-26T19:00+1:00" },
+    { "@type": "Event", "name": "Day Only", "startDate": "2026-12-4" },
+    { "@type": "Event", "name": "", "startDate": "2026-12-5" }
+  ]
+}
+</script>
+</head>
+<body></body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "events": [
+    {
+      "id": 101,
+      "title": "The Testers",
+      "description": "<p>Indie rock from Leipzig.</p>",
+      "url": "https://venue.test/event/the-testers/",
+      "start_date": "2026-12-12 20:00:00",
+      "end_date": "2026-12-12 23:00:00",
+      "image": { "url": "https://venue.test/posters/1.jpg" },
+      "website": "https://tickets.test/101",
+      "performers": [{ "name": "The Testers" }, { "name": "Support Act" }],
+      "categories": [{ "name": "Konzert" }, { "name": "Indie" }],
+      "tags": [{ "name": "Tour 2026" }]
+    },
+    {
+      "id": 102,
+      "title": "Day Only",
+      "start_date": "2026-12-19",
+      "image": false,
+      "performers": [],
+      "categories": [],
+      "tags": []
+    },
+    { "id": 103, "start_date": "2026-12-20 20:00:00" }
+  ]
+}
