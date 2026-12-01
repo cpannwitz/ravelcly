@@ -20,6 +20,52 @@
               "licenceClass": "open"
             }
           ]
+        },
+        {
+          "slug": "groovestation",
+          "name": "GrooveStation",
+          "address": "Katharinenstraße 11-13, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "groovestation-rss",
+              "format": "rss",
+              "url": "https://www.groovestation.de/rss.xml",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "strasse-e",
+          "name": "Strasse E",
+          "sources": [
+            {
+              "slug": "strasse-e-rss",
+              "format": "rss",
+              "url": "http://www.strasse-e.de/strasse-e.xml",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "titleDate": "^(\\d{4}-\\d{2}-\\d{2}), \\S+ : "
+              }
+            }
+          ]
+        },
+        {
+          "slug": "hole-of-fame",
+          "name": "Hole of Fame",
+          "sources": [
+            {
+              "slug": "hole-of-fame-rss",
+              "format": "rss",
+              "url": "https://www.holeoffame.de/events.xml",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
         }
       ]
     }

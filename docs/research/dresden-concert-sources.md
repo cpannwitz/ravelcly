@@ -145,6 +145,18 @@ Lofthaus (lofthaus-dresden.de) did not resolve [probed].
 
 Counts: 5 iCal, 3 RSS, 1 TEC REST, 2 Event JSON-LD (+2 MusicVenue-only), 2 own JSON API, the rest HTML. A single generic **iCal + RSS + JSON-LD** adapter covers about 10 of 25 venues. A few thin HTML adapters (or LLM extraction) cover the rest.
 
+### 3d. What the RSS item dates mean (checked 2026-12-01, #29)
+
+Each feed was fetched once with the pipeline's polite client (robots.txt, ai.txt, TDMRep and response opt-outs checked: none reserved; Stagepoi User-Agent). The feed content was not committed (ADR 0002).
+
+| Feed | Item `pubDate` is | Evidence | Registry |
+|---|---|---|---|
+| GrooveStation `/rss.xml` (50 items, ~2.5 months ahead) | **Event start, true UTC** (`… 19:00:00 GMT`) | Event page for PaulK 2026-12-07 says "Einlass 19:00, Beginn 20:00 Uhr"; the item's `pubDate` is `Mon, 07 Dec 2026 19:00:00 GMT` = 20:00 in Dresden, the same as the page's `MusicEvent` JSON-LD `startDate`. Slugs carry the date too (`/event/2026-12-07-paulk`). Lists non-music items too (quiz, billiards, "Heute geschlossen"). | `groovestation-rss` |
+| Strasse E `/strasse-e.xml` (next 15 events, 7 items seen) | **Posting date**, not the event (`Sun, 15 Nov 2026 16:03:05 +0000` for an event on 26 Dec) | The event date is the title prefix: `2026-12-26, Sa : TROPO HEATS XXL CHRISTMAS`. The title has no time; 2 of 7 descriptions give one in free text ("Beginn 20:00"), which is not read yet, so these Listings carry a date only. | `strasse-e-rss` with `config.titleDate` = `^(\d{4}-\d{2}-\d{2}), \S+ : `: the reader takes the local date from the title and cuts the prefix |
+| Hole of Fame `/events.xml` ("next two weeks", 16 items, includes the past two weeks) | **Event start with offset** (`Thu, 19 Nov 2026 19:30:00 +0100`) | Item description says "Einlass ab 19:00 Uhr, Filmstart 19:30 Uhr"; title prefix repeats the day (`19. November – …`). All-day items use `00:00` and are read as a midnight start (a club night can really start at midnight, so `00:00` is not treated as "no time"). Many items are not music (film, talks, workshops). | `hole-of-fame-rss` |
+
+Strasse E declares ISO-8859-1 and its bytes are valid Latin-1, but the venue's text is already double-encoded UTF-8 (`Â·`, `â€“`), so descriptions show mojibake after correct decoding. Titles seen so far are ASCII. Hole of Fame titles keep their `DD. Monat – ` prefix.
+
 ## 4. Artist identity sources (importing a user's favourites)
 
 | Source | Usable today? | What you get | Terms |
