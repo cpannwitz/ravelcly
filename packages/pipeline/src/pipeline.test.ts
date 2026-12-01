@@ -175,6 +175,37 @@ describe('pipeline run', () => {
     ]);
   });
 
+  it('stores a Fetch decoded by its charset: BOM, content-type header, XML declaration or HTML meta', async () => {
+    const venue = (slug: string, format: 'rss' | 'json_ld') => ({
+      slug,
+      name: slug,
+      sources: [{ slug, format, url: `https://${slug}.test/feed`, sourceRank: 'venue' as const, language: 'de', licenceClass: 'open' as const }],
+    });
+    await loadRegistry(db, { cities: [{ ...registry.cities[0]!, venues: [venue('bom', 'rss'), venue('header', 'rss'), venue('xmldecl', 'rss'), venue('meta', 'json_ld')] }] });
+    const rss = (decl: string, title: string) => `<?xml version="1.0"${decl}?><rss version="2.0"><channel><title>p</title><link>https://x.test/</link><description>p</description>
+      <item><title>${title}</title><guid>r1</guid><pubDate>Sat, 12 Dec 2026 20:00:00 +0100</pubDate></item></channel></rss>`;
+    const html = `<html><head><meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"></head><body>
+      <script type="application/ld+json">{"@type":"MusicEvent","url":"https://meta.test/1","name":"Meta im Täubchenthal","startDate":"2026-12-13T20:00"}</script></body></html>`;
+    const latin1 = (body: string, contentType: string) => () => new Response(Buffer.from(body, 'latin1'), { headers: { 'content-type': contentType } });
+    await run(
+      serve({
+        // A misconfigured server's charset loses to the BOM
+        'https://bom.test/feed': () => new Response('\uFEFF' + rss('', 'BOM im Täubchenthal'), { headers: { 'content-type': 'application/rss+xml; charset=iso-8859-1' } }),
+        'https://header.test/feed': latin1(rss('', 'Header im Täubchenthal'), 'application/rss+xml; charset=ISO-8859-1'),
+        'https://xmldecl.test/feed': latin1(rss(' encoding="ISO-8859-1"', 'Deklaration im Täubchenthal'), 'application/xml'),
+        'https://meta.test/feed': latin1(html, 'text/html'),
+      }).fetcher,
+    );
+
+    expect((await concerts()).map((c) => c.title).sort()).toEqual(['BOM im Täubchenthal', 'Deklaration im Täubchenthal', 'Header im Täubchenthal', 'Meta im Täubchenthal']);
+  });
+
+  it('falls back to UTF-8 for an unknown charset', async () => {
+    await loadRegistry(db, registry);
+    await run(serve({ [feedUrl]: () => new Response(ics, { headers: { 'content-type': 'text/calendar; charset=x-bogus' } }) }).fetcher);
+    expect(await db.selectFrom('fetch').select(['body', 'error']).execute()).toEqual([{ body: ics, error: null }]);
+  });
+
   it('stores the Fetch as it arrived and marks unparseable events as failed Listings', async () => {
     await loadRegistry(db, registry);
     await run();
