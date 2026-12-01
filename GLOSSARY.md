@@ -75,7 +75,7 @@ _Avoid_: Genre, Category
 How authoritative a Source is when Sources disagree: the Venue's own Source, then a ticket shop, then a city listing such as SAX, then an aggregator.
 
 **Extraction Status**:
-Whether a Listing was parsed correctly from its Source.
+Whether a Listing was parsed correctly from its Source: ok, partial (stored without the facts that failed validation) or failed.
 
 **Review Status**:
 Whether a Concert or Venue Candidate is trusted: accepted, needs-review or rejected.

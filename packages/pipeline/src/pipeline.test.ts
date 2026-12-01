@@ -4,12 +4,12 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { createDb } from '@stagepoi/db';
 import { testDatabaseUrl } from '@stagepoi/db/test-global-setup';
 import { loadRegistry, type Registry } from './registry.ts';
-import { fetchSources, runPipeline, type Fetcher } from './pipeline.ts';
+import { dedupeListings, fetchSources, runPipeline, type Fetcher } from './pipeline.ts';
 
 const db = createDb(testDatabaseUrl);
 afterAll(() => db.destroy());
 beforeEach(async () => {
-  await sql`TRUNCATE listing, concert, "fetch", source, venue, city`.execute(db);
+  await sql`TRUNCATE external_link, concert_artist, artist, listing, concert, "fetch", source, venue, city`.execute(db);
 });
 
 const feedUrl = 'https://example-venue.test/shows.ics';
@@ -53,6 +53,8 @@ DTSTART;TZID=Europe/Berlin:20261212T200000
 DTEND;TZID=Europe/Berlin:20261212T230000
 SUMMARY:The Testers
 URL:https://example-venue.test/gigs/1
+IMAGE;VALUE=URI:https://example-venue.test/posters/1.jpg
+CATEGORIES:Punk
 END:VEVENT
 BEGIN:VEVENT
 UID:gig-2@example-venue.test
@@ -155,6 +157,86 @@ describe('pipeline run', () => {
       { source_key: 'broken@example-venue.test', extraction_status: 'failed', source_url: null },
       { source_key: 'gig-1@example-venue.test', extraction_status: 'ok', source_url: 'https://example-venue.test/gigs/1' },
       { source_key: 'gig-2@example-venue.test', extraction_status: 'ok', source_url: null },
+    ]);
+  });
+
+  it('stores Listing facts and raw Source Tags with their provenance', async () => {
+    await loadRegistry(db, registry);
+    await run();
+
+    const listing = await db
+      .selectFrom('listing')
+      .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
+      .innerJoin('source', 'source.id', 'fetch.source_id')
+      .select(['source.slug as source', 'source.licence_class', 'listing.poster_url', 'listing.artists', 'listing.ticket_offers', 'listing.source_tags'])
+      .where('listing.source_key', '=', 'gig-1@example-venue.test')
+      .executeTakeFirstOrThrow();
+    expect(listing).toEqual({
+      source: 'example-venue-ical',
+      licence_class: 'open',
+      poster_url: 'https://example-venue.test/posters/1.jpg',
+      artists: [],
+      ticket_offers: [],
+      source_tags: [{ value: 'Punk', field: 'CATEGORIES', kind: 'category', language: 'de' }],
+    });
+  });
+
+  it('creates an Artist per new name, linked to its Concerts with candidate External Links', async () => {
+    await loadRegistry(db, registry);
+    const source = await db.selectFrom('source').select('id').executeTakeFirstOrThrow();
+    const f = await db.insertInto('fetch').values({ source_id: source.id, url: feedUrl, status: 200, body: '' }).returning('id').executeTakeFirstOrThrow();
+    const mbid = 'f1b3a1e6-5c3a-4b5e-9d1a-2a3b4c5d6e7f';
+    const listing = (key: string, date: string, status: string, artists: unknown[]) => ({
+      fetch_id: f.id,
+      extraction_status: status,
+      source_key: key,
+      title: key,
+      local_date: date,
+      start_at: new Date(`${date}T19:00:00Z`),
+      artists: JSON.stringify(artists),
+    });
+    await db
+      .insertInto('listing')
+      .values([
+        listing('night-1', '2026-12-12', 'ok', [
+          { name: 'The Testers', links: [`https://musicbrainz.org/artist/${mbid}`, 'https://www.wikidata.org/wiki/Q42', 'https://thetesters.bandcamp.com/'] },
+        ]),
+        listing('night-2', '2026-12-13', 'partial', [
+          { name: 'The Testers', links: ['https://thetesters.bandcamp.com/'] },
+          { name: 'Testers', links: [] }, // a name variant is a new Artist until Artists are merged
+        ]),
+      ])
+      .execute();
+
+    await dedupeListings({ db });
+
+    const lineups = await db
+      .selectFrom('concert')
+      .innerJoin('concert_artist', 'concert_artist.concert_id', 'concert.id')
+      .innerJoin('artist', 'artist.id', 'concert_artist.artist_id')
+      .innerJoin('source', 'source.id', 'concert_artist.source_id')
+      .select(['concert.title', 'artist.name', 'artist.name_variants', 'artist.licence_class', 'source.slug as source', 'concert_artist.licence_class as link_licence'])
+      .orderBy(['concert.title', 'artist.name'])
+      .execute();
+    expect(lineups).toEqual([
+      { title: 'night-1', name: 'The Testers', name_variants: ['The Testers'], licence_class: 'open', source: 'example-venue-ical', link_licence: 'open' },
+      { title: 'night-2', name: 'Testers', name_variants: ['Testers'], licence_class: 'open', source: 'example-venue-ical', link_licence: 'open' },
+      { title: 'night-2', name: 'The Testers', name_variants: ['The Testers'], licence_class: 'open', source: 'example-venue-ical', link_licence: 'open' },
+    ]);
+    expect(await db.selectFrom('artist').select('id').execute()).toHaveLength(2);
+
+    const links = await db
+      .selectFrom('external_link')
+      .innerJoin('artist', 'artist.id', 'external_link.artist_id')
+      .innerJoin('source', 'source.id', 'external_link.source_id')
+      .select(['artist.name', 'service', 'external_id', 'external_link.url', 'status', 'source.slug as source', 'external_link.licence_class'])
+      .orderBy('external_link.url')
+      .execute();
+    const link = { name: 'The Testers', status: 'candidate', source: 'example-venue-ical', licence_class: 'open' };
+    expect(links).toEqual([
+      { ...link, service: 'musicbrainz', external_id: mbid, url: `https://musicbrainz.org/artist/${mbid}` },
+      { ...link, service: 'thetesters.bandcamp.com', external_id: null, url: 'https://thetesters.bandcamp.com/' },
+      { ...link, service: 'wikidata', external_id: 'Q42', url: 'https://www.wikidata.org/wiki/Q42' },
     ]);
   });
 
