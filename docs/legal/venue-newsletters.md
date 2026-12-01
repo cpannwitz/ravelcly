@@ -4,7 +4,7 @@
 - **Last checked:** 2026-11-27 · **Recheck by:** 2027-05-27 (+6 months)
 
 ## What we use it for
-Source 4 of this phase: venue newsletters received in a dedicated mailbox, read via IMAP (imapflow), extracted by an LLM.
+Source 4 of this phase: venue newsletters sent to `newsletters+<venue>@stagepoi.com`, stored unparsed in R2 by an Email Worker (`packages/email-worker`, see [cloudflare.md](cloudflare.md)), and extracted by an LLM. There is no mailbox and no IMAP.
 
 ## Allowed
 - Subscribing under a dedicated address (plus-addressing per venue); the Venue registry records which address each newsletter uses.
@@ -16,7 +16,7 @@ Source 4 of this phase: venue newsletters received in a dedicated mailbox, read 
 
 ## What we may store
 - **open**: extracted Concert facts, links.
-- **Private**: the raw email as a Fetch (DB only).
+- **Private**: the raw email as a Fetch (DB only), and until import in the EU R2 bucket, never public, 90 days at most ([cloudflare.md](cloudflare.md)).
 
 ## Attribution / display
 - Source link to the venue (newsletters have no public URL; link the venue site).
