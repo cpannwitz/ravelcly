@@ -156,52 +156,81 @@ export async function fetchSources(
   return outcomes;
 }
 
-/** Turns successful Fetches that haven't been extracted yet into Listings. */
-export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<void> {
-  const fetches = await db
+const fetchesToRead = (db: Db) =>
+  db
     .selectFrom('fetch')
     .innerJoin('source', 'source.id', 'fetch.source_id')
     .innerJoin('venue', 'venue.id', 'source.venue_id')
     .innerJoin('city', 'city.id', 'venue.city_id')
-    .select(['fetch.id', 'fetch.body', 'fetch.fetched_at', 'source.format', 'source.language', 'source.config', 'city.time_zone'])
-    .where('fetch.extracted_at', 'is', null)
-    .where('fetch.error', 'is', null)
-    .execute();
+    .select(['fetch.id', 'fetch.body', 'fetch.fetched_at', 'fetch.source_id', 'source.format', 'source.language', 'source.licence_class', 'source.config', 'city.time_zone'])
+    .where('fetch.error', 'is', null);
+type FetchToRead = Awaited<ReturnType<ReturnType<typeof fetchesToRead>['execute']>>[number];
 
-  for (const f of fetches) {
-    const reader = readers[f.format];
-    if (!reader || f.body === null) continue; // no reader for this format yet
+/** Turns successful Fetches that haven't been extracted yet into Listings. */
+export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<void> {
+  for (const f of await fetchesToRead(db).where('fetch.extracted_at', 'is', null).execute()) await extractFetch(db, f);
+}
 
-    const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
-    const rows = listings.map((l) => {
+/**
+ * Re-runs extraction on stored Fetches of one Source and/or those with failed Listings, after a reader or
+ * config fix, then dedupes. Each Fetch's Listings are replaced; Concerts are never deleted.
+ */
+export async function reextractFetches({ db }: Pick<PipelineDeps, 'db'>, options: { source?: string; failed?: boolean }): Promise<void> {
+  let query = fetchesToRead(db);
+  if (options.source) query = query.where('source.slug', '=', options.source);
+  if (options.failed) {
+    query = query.where(({ exists, selectFrom }) =>
+      exists(selectFrom('listing').whereRef('listing.fetch_id', '=', 'fetch.id').where('listing.extraction_status', '=', 'failed')),
+    );
+  }
+  for (const f of await query.execute()) await extractFetch(db, f);
+  await dedupeListings({ db });
+}
+
+/** Reads one Fetch into Listings, replacing any it had. A replaced Listing's Concert passes to its successor with the same source key. */
+async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
+  const reader = readers[f.format];
+  if (!reader || f.body === null) return; // no reader for this format yet
+
+  const listings = await readListings(reader, { body: f.body, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
+  await db.transaction().execute(async (tx) => {
+    const replaced = await tx.deleteFrom('listing').where('fetch_id', '=', f.id).returning(['source_key', 'concert_id']).execute();
+    // shortcut: a rejoined Listing doesn't refresh its Concert's title or times, and a changed source key leaves its old Concert orphaned; Source Rank resolution (#6) should update Concerts from their Listings.
+    const concertOf = new Map(replaced.filter((r) => r.concert_id).map((r) => [r.source_key, r.concert_id!]));
+
+    for (const l of listings) {
       if (l.status === 'failed') {
-        return { fetch_id: f.id, extraction_status: l.status, extraction_error: l.error, source_key: l.sourceKey ?? null };
+        await tx.insertInto('listing').values({ fetch_id: f.id, extraction_status: l.status, extraction_error: l.error, source_key: l.sourceKey ?? null }).execute();
+        continue;
       }
       const { facts } = l;
-      return {
-        fetch_id: f.id,
-        extraction_status: l.status,
-        extraction_error: l.status === 'partial' ? l.error : null,
-        source_key: facts.sourceKey,
-        title: facts.title,
-        local_date: facts.localDate ?? localDate(facts.startAt!, f.time_zone), // ListingFacts needs one of them
-        start_at: facts.startAt ?? null,
-        end_at: facts.endAt ?? null,
-        doors_at: facts.doorsAt ?? null,
-        source_url: facts.sourceUrl ?? null,
-        poster_url: facts.posterUrl ?? null,
-        description: facts.description ?? null,
-        artists: JSON.stringify(facts.artists),
-        ticket_offers: JSON.stringify(facts.ticketOffers),
-        source_tags: JSON.stringify(facts.sourceTags.map((t) => ({ ...t, language: f.language }))),
-      };
-    });
-
-    await db.transaction().execute(async (tx) => {
-      if (rows.length) await tx.insertInto('listing').values(rows).execute();
-      await tx.updateTable('fetch').set({ extracted_at: new Date() }).where('id', '=', f.id).execute();
-    });
-  }
+      const concertId = concertOf.get(facts.sourceKey) ?? null;
+      await tx
+        .insertInto('listing')
+        .values({
+          fetch_id: f.id,
+          concert_id: concertId,
+          extraction_status: l.status,
+          extraction_error: l.status === 'partial' ? l.error : null,
+          source_key: facts.sourceKey,
+          title: facts.title,
+          local_date: facts.localDate ?? localDate(facts.startAt!, f.time_zone), // ListingFacts needs one of them
+          start_at: facts.startAt ?? null,
+          end_at: facts.endAt ?? null,
+          doors_at: facts.doorsAt ?? null,
+          source_url: facts.sourceUrl ?? null,
+          poster_url: facts.posterUrl ?? null,
+          description: facts.description ?? null,
+          artists: JSON.stringify(facts.artists),
+          ticket_offers: JSON.stringify(facts.ticketOffers),
+          source_tags: JSON.stringify(facts.sourceTags.map((t) => ({ ...t, language: f.language }))),
+        })
+        .execute();
+      // A rejoined Listing skips dedupe, so its Artists are linked here; a reader fix may have found new ones.
+      if (concertId) await linkArtists(tx, concertId, facts.artists, { source_id: f.source_id, licence_class: f.licence_class });
+    }
+    await tx.updateTable('fetch').set({ extracted_at: new Date() }).where('id', '=', f.id).execute();
+  });
 }
 
 /**
@@ -268,22 +297,26 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
 
       await tx.updateTable('listing').set({ concert_id: concertId }).where('id', '=', l.id).execute();
 
-      // shortcut: an Artist is found only by an exact name variant; Artist matching and merging come later (spec #1).
-      const provenance = { source_id: l.source_id, licence_class: l.licence_class };
-      for (const { name, links } of l.artists as ListingFacts['artists']) {
-        const artist =
-          (await tx.selectFrom('artist').select('id').where(sql<boolean>`${name} = ANY(name_variants)`).executeTakeFirst()) ??
-          (await tx.insertInto('artist').values({ name, name_variants: [name], ...provenance }).returning('id').executeTakeFirstOrThrow());
-        await tx.insertInto('concert_artist').values({ concert_id: concertId, artist_id: artist.id, ...provenance }).onConflict((oc) => oc.doNothing()).execute();
-        for (const url of links) {
-          const { service, externalId } = externalLinkService(url);
-          await tx
-            .insertInto('external_link')
-            .values({ artist_id: artist.id, service, external_id: externalId, url, ...provenance })
-            .onConflict((oc) => oc.doNothing())
-            .execute();
-        }
-      }
+      await linkArtists(tx, concertId, l.artists as ListingFacts['artists'], { source_id: l.source_id, licence_class: l.licence_class });
     });
+  }
+}
+
+/** Links a Concert to its Artists (created on first sight) and their candidate External Links; re-linking is a no-op. */
+async function linkArtists(db: Db, concertId: string, artists: ListingFacts['artists'], provenance: { source_id: string; licence_class: string }): Promise<void> {
+  // shortcut: an Artist is found only by an exact name variant; Artist matching and merging come later (spec #1).
+  for (const { name, links } of artists) {
+    const artist =
+      (await db.selectFrom('artist').select('id').where(sql<boolean>`${name} = ANY(name_variants)`).executeTakeFirst()) ??
+      (await db.insertInto('artist').values({ name, name_variants: [name], ...provenance }).returning('id').executeTakeFirstOrThrow());
+    await db.insertInto('concert_artist').values({ concert_id: concertId, artist_id: artist.id, ...provenance }).onConflict((oc) => oc.doNothing()).execute();
+    for (const url of links) {
+      const { service, externalId } = externalLinkService(url);
+      await db
+        .insertInto('external_link')
+        .values({ artist_id: artist.id, service, external_id: externalId, url, ...provenance })
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+    }
   }
 }
