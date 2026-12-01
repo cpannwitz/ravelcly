@@ -48,7 +48,7 @@ export function politeClient(fetcher: Fetcher, hostDelayMs: number) {
         url,
         follow(url, {}, false).then(async (r) => {
           const res = (r as { res: Response }).res; // opt-out files aren't opt-out-checked
-          return { status: res.status, body: await res.text() };
+          return { status: res.status, body: await decodeBody(res) };
         }),
       );
     }
@@ -88,6 +88,32 @@ export function politeClient(fetcher: Fetcher, hostDelayMs: number) {
   const page = (url: string, headers: Record<string, string>) => follow(url, headers, true);
 
   return { page };
+}
+
+/**
+ * A response body as the text the Source meant: charset from a byte order mark, else the content-type header,
+ * else the XML declaration, else an HTML `<meta charset>` / http-equiv, else UTF-8 (WHATWG order).
+ * An unknown charset label falls back to UTF-8.
+ */
+export async function decodeBody(res: Response): Promise<string> {
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const [b0, b1, b2] = bytes;
+  const bom =
+    b0 === 0xef && b1 === 0xbb && b2 === 0xbf ? 'utf-8' : b0 === 0xff && b1 === 0xfe ? 'utf-16le' : b0 === 0xfe && b1 === 0xff ? 'utf-16be' : undefined;
+  // shortcut: like the HTML prescan, only the first 1024 bytes are searched for a declaration; widen it if a Venue page puts its meta later
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024)); // the declarations are ASCII
+  const label =
+    bom ??
+    /charset\s*=\s*["']?([\w.:-]+)/i.exec(res.headers.get('content-type') ?? '')?.[1] ??
+    /^\s*<\?xml[^>]*\bencoding\s*=\s*["']([\w.:-]+)/.exec(head)?.[1] ??
+    /<meta\b[^>]*\bcharset\s*=\s*["']?([\w.:-]+)/i.exec(head)?.[1];
+  let decoder: TextDecoder;
+  try {
+    decoder = new TextDecoder(label ?? 'utf-8');
+  } catch {
+    decoder = new TextDecoder('utf-8');
+  }
+  return decoder.decode(bytes);
 }
 
 /** A reservation the response itself carries: TDMRep header or meta tag, or `noai` (X-Robots-Tag, meta robots). */

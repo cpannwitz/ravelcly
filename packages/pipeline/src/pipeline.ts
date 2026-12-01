@@ -7,7 +7,7 @@ import { readIcal } from './readers/ical.ts';
 import { readJsonApi } from './readers/jsonapi.ts';
 import { readJsonLd } from './readers/jsonld.ts';
 import { readRss } from './readers/rss.ts';
-import { politeClient, responseOptOut } from './polite.ts';
+import { politeClient, decodeBody, responseOptOut } from './polite.ts';
 
 /** URL → response, like global `fetch`. Politeness, robots/TDM checks and conditional requests sit in front of it. */
 export type Fetcher = (url: string, init: { headers: Record<string, string>; redirect: 'manual' }) => Promise<Response>;
@@ -122,7 +122,7 @@ export async function fetchSources(
         continue;
       }
       res = page.res;
-      body = await res.text();
+      body = await decodeBody(res);
     } catch (e) {
       await fail(e instanceof Error ? e.message : String(e));
       continue;
