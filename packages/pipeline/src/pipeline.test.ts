@@ -565,7 +565,7 @@ describe('pipeline run', () => {
     expect(summary).toEqual({
       sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
       failures: [{ source: 'other-venue-ical', outcome: 'failed', error: 'HTTP 502' }],
-      listingsCreated: 3, // two Concerts and one failed Listing
+      listings: { created: 2, failed: 1 },
       concerts: { new: 2, updated: 0, needingReview: 0 },
       llmCostUsd: 0,
     });
@@ -574,7 +574,7 @@ describe('pipeline run', () => {
     const renamed: Route = () => new Response(ics.replace('SUMMARY:The Testers', 'SUMMARY:The Testers (acoustic)'));
     expect(await runPipeline({ db, fetcher: serve({ [feedUrl]: renamed, [otherUrl]: down }).fetcher, hostDelayMs: 0 })).toMatchObject({
       sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
-      listingsCreated: 3,
+      listings: { created: 2, failed: 1 },
       concerts: { new: 0, updated: 1, needingReview: 0 },
     });
   });

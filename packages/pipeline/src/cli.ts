@@ -13,10 +13,11 @@ const report = (outcomes: FetchOutcome[]) =>
     ? console.table(outcomes)
     : console.log('Nothing fetched: no active Source matched, or each was already fetched today (UTC).');
 
-const summarize = ({ sources, failures, listingsCreated, concerts, llmCostUsd }: RunSummary) => {
-  console.log(`Sources:  ${sources.stored} fetched, ${sources.unchanged} unchanged, ${sources.failed} failed, ${sources.blocked} blocked`);
-  console.log(`Listings: ${listingsCreated} created`);
-  console.log(`Concerts: ${concerts.new} new, ${concerts.updated} updated, ${concerts.needingReview} needing review`);
+const summarize = ({ sources, failures, listings, concerts, llmCostUsd }: RunSummary) => {
+  const fetched = sources.stored + sources.unchanged + sources.failed + sources.blocked;
+  console.log(`Sources:  ${fetched} fetched (${sources.stored} new, ${sources.unchanged} unchanged, ${sources.failed} failed, ${sources.blocked} blocked)`);
+  console.log(`Listings: ${listings.created} created, ${listings.failed} failed`);
+  console.log(`Concerts: ${concerts.new} new, ${concerts.updated} updated, ${concerts.needingReview} needing review in total`);
   console.log(`LLM cost: $${llmCostUsd.toFixed(2)}`);
   if (failures.length) console.table(failures);
 };
@@ -38,11 +39,11 @@ const commands = {
     await reextractFetches({ db }, values);
   },
   // fetch → extract → dedupe, then deletes unpinned Fetches older than 90 days. Cron runs this (README).
-  // Exits non-zero when a Source failed, after every other Source has run.
+  // Exits non-zero when a Source failed or was blocked (it needs a look), after every other Source has run.
   run: async (db) => {
     const summary = await runPipeline({ db, fetcher });
     summarize(summary);
-    if (summary.sources.failed) process.exitCode = 1;
+    if (summary.failures.length) process.exitCode = 1;
   },
   // `retire <source slug>`: stops fetching a Source and deletes all its Fetches (ADR 0005).
   retire: async (db, [source]) => {

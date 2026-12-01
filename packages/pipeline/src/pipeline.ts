@@ -61,7 +61,7 @@ const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss,
 export interface RunSummary {
   sources: Record<FetchOutcome['outcome'], number>; // `stored`: fetched with new content
   failures: FetchOutcome[]; // failed and blocked Sources, with why
-  listingsCreated: number;
+  listings: { created: number; failed: number }; // `created` excludes failed ones
   concerts: { new: number; updated: number; needingReview: number }; // needing review: all Concerts, not just this run's
   llmCostUsd: number;
 }
@@ -83,22 +83,24 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
   await deleteExpiredFetches(deps);
 
   const after = await concertHashes(db);
-  const { listings } = await db
+  const listings = await db
     .selectFrom('listing')
     .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
     .where('fetch.extracted_at', '>=', startedAt)
-    .select((eb) => eb.fn.countAll<string>().as('listings'))
+    .select((eb) => [
+      eb.fn.countAll<string>().filterWhere('listing.extraction_status', '!=', 'failed').as('created'),
+      eb.fn.countAll<string>().filterWhere('listing.extraction_status', '=', 'failed').as('failed'),
+    ])
     .executeTakeFirstOrThrow();
   const { needingReview } = await db
-    .selectFrom('concert')
-    .where('review_status', '=', 'needs_review')
+    .selectFrom('review_concerts')
     .select((eb) => eb.fn.countAll<string>().as('needingReview'))
     .executeTakeFirstOrThrow();
   const count = (outcome: FetchOutcome['outcome']) => outcomes.filter((o) => o.outcome === outcome).length;
   return {
     sources: { stored: count('stored'), unchanged: count('unchanged'), failed: count('failed'), blocked: count('blocked') },
     failures: outcomes.filter((o) => o.outcome === 'failed' || o.outcome === 'blocked'),
-    listingsCreated: Number(listings),
+    listings: { created: Number(listings.created), failed: Number(listings.failed) },
     concerts: {
       new: [...after.keys()].filter((id) => !before.has(id)).length,
       updated: [...after].filter(([id, hash]) => before.has(id) && before.get(id) !== hash).length,

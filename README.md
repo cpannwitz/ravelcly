@@ -23,17 +23,17 @@ pnpm seed         # loads registry/venues.json
 After each run it prints a summary:
 
 ```
-Sources:  3 fetched, 10 unchanged, 1 failed, 0 blocked
-Listings: 42 created
-Concerts: 5 new, 3 updated, 12 needing review
+Sources:  14 fetched (3 new, 10 unchanged, 1 failed, 0 blocked)
+Listings: 42 created, 2 failed
+Concerts: 5 new, 3 updated, 12 needing review in total
 LLM cost: $0.00
 ```
 
-Failed and blocked Sources follow as a table with their errors. A blocked Source has opted out and is retired (`docs/legal/tdm-text-and-data-mining.md`). The run exits with code 1 when any Source failed. The other Sources still run.
+Failed and blocked Sources follow as a table with their errors. A blocked Source has opted out and is retired (`docs/legal/tdm-text-and-data-mining.md`). The run exits with code 1 when any Source failed or was blocked. The other Sources still run.
 
 ### Cron
 
-Run it once a day from the repo, with Postgres up. Cron starts with a bare `PATH`, so set it to where `node` and `pnpm` live (`dirname $(which pnpm)`):
+Run it once a day from the repo, with Postgres up. Cron starts with a bare `PATH`, so set it to the folders of both `node` and `pnpm` (`dirname $(which node)` and `dirname $(which pnpm)`; with nvm or fnm they differ):
 
 ```cron
 PATH=/opt/homebrew/bin:/usr/bin:/bin
