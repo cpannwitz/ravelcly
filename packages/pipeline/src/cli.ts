@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
 import { createDb } from '@stagepoi/db';
 import { loadRegistry, type Registry } from './registry.ts';
 import { startTracing } from './tracing.ts';
-import { dedupeListings, extractFetches, fetchSources, runPipeline, type Fetcher, type FetchOutcome } from './pipeline.ts';
+import { dedupeListings, extractFetches, fetchSources, reextractFetches, runPipeline, type Fetcher, type FetchOutcome } from './pipeline.ts';
 
 // The pipeline adds politeness, robots/TDM checks and conditional requests in front of plain fetch.
 const fetcher: Fetcher = fetch;
@@ -18,15 +19,21 @@ const commands = {
   },
   // `fetch <source slug>` fetches just that Source, for debugging; the once-a-day limit still applies
   // (docs/legal/venue-websites.md forbids more).
-  fetch: async (db, source) => report(await fetchSources({ db, fetcher }, { source })),
+  fetch: async (db, [source]) => report(await fetchSources({ db, fetcher }, { source })),
   extract: (db) => extractFetches({ db }),
   dedupe: (db) => dedupeListings({ db }),
+  // `reextract --source <slug>` and/or `--failed`: re-reads stored Fetches after a reader or config fix, then dedupes.
+  reextract: async (db, args) => {
+    const { values } = parseArgs({ args, options: { source: { type: 'string' }, failed: { type: 'boolean' } } });
+    if (!values.source && !values.failed) throw new Error('reextract needs --source <slug> and/or --failed');
+    await reextractFetches({ db }, values);
+  },
   run: async (db) => report(await runPipeline({ db, fetcher })),
-} satisfies Record<string, (db: ReturnType<typeof createDb>, arg?: string) => Promise<void>>;
+} satisfies Record<string, (db: ReturnType<typeof createDb>, args: string[]) => Promise<void>>;
 
 const name = process.argv[2];
 if (!name || !(name in commands)) {
-  console.error(`usage: cli <${Object.keys(commands).join('|')}> [source slug]`);
+  console.error(`usage: cli <${Object.keys(commands).join('|')}> [source slug | --source <slug> --failed]`);
   process.exit(1);
 }
 const url = process.env.DATABASE_URL;
@@ -35,7 +42,7 @@ if (!url) throw new Error('DATABASE_URL is not set');
 const shutdownTracing = startTracing();
 const db = createDb(url);
 try {
-  await commands[name as keyof typeof commands](db, process.argv[3]);
+  await commands[name as keyof typeof commands](db, process.argv.slice(3));
 } finally {
   await db.destroy();
   await shutdownTracing?.(); // flushes pending traces; a short-lived CLI loses them otherwise

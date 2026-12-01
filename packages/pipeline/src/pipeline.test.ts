@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { createDb } from '@stagepoi/db';
 import { testDatabaseUrl } from '@stagepoi/db/test-global-setup';
 import { loadRegistry, type Registry } from './registry.ts';
-import { dedupeListings, fetchSources, runPipeline, type Fetcher } from './pipeline.ts';
+import { dedupeListings, fetchSources, reextractFetches, runPipeline, type Fetcher } from './pipeline.ts';
 
 const db = createDb(testDatabaseUrl);
 afterAll(() => db.destroy());
@@ -554,5 +554,57 @@ describe('pipeline run', () => {
     );
 
     expect(await concerts()).toHaveLength(2);
+  });
+});
+
+describe('re-extraction', () => {
+  const apiUrl = 'https://api-venue.test/feed';
+  const apiRegistry = (config: Record<string, unknown>): Registry => ({
+    cities: [
+      {
+        ...registry.cities[0]!,
+        venues: [
+          {
+            slug: 'api-venue',
+            name: 'API Venue',
+            sources: [{ slug: 'api-venue-json', format: 'json_api', url: apiUrl, sourceRank: 'venue', language: 'de', licenceClass: 'open', config }],
+          },
+        ],
+      },
+    ],
+  });
+  const api = JSON.stringify({ data: [{ id: 7, name: 'API Gig', begins: '2026-12-14 20:00', acts: ['The Testers'] }] });
+  const apiServer = () => serve({ [apiUrl]: () => new Response(api) }).fetcher;
+
+  it('turns a failed Fetch into Concerts once its Source config is fixed', async () => {
+    await loadRegistry(db, apiRegistry({ items: 'data' })); // no field paths: the reader can't read the Fetch
+    await run(apiServer());
+    expect(await db.selectFrom('listing').select('extraction_status').execute()).toEqual([{ extraction_status: 'failed' }]);
+
+    await loadRegistry(db, apiRegistry({ items: 'data', fields: { sourceKey: 'id', title: 'name', startAt: 'begins', artists: 'acts[]' } }));
+    await reextractFetches({ db }, { failed: true });
+
+    expect(await db.selectFrom('listing').select('extraction_status').execute()).toEqual([{ extraction_status: 'ok' }]);
+    expect((await concerts()).map((c) => c.title)).toEqual(['API Gig']);
+    expect(await db.selectFrom('concert_artist').select('artist_id').execute()).toHaveLength(1);
+  });
+
+  it('changes nothing when an ok Fetch is re-extracted', async () => {
+    const config = { items: 'data', fields: { sourceKey: 'id', title: 'name', startAt: 'begins', artists: 'acts[]' } };
+    await loadRegistry(db, apiRegistry(config));
+    await run(apiServer());
+    const state = async () => ({
+      concerts: await db.selectFrom('concert').selectAll().execute(),
+      listings: await db.selectFrom('listing').select(['concert_id', 'source_key', 'extraction_status', 'title']).execute(),
+      artists: await db.selectFrom('artist').selectAll().execute(),
+      concertArtists: await db.selectFrom('concert_artist').selectAll().execute(),
+      externalLinks: await db.selectFrom('external_link').selectAll().execute(),
+    });
+    const before = await state();
+    expect(before.concertArtists).toHaveLength(1);
+
+    await reextractFetches({ db }, { source: 'api-venue-json' });
+
+    expect(await state()).toEqual(before);
   });
 });
