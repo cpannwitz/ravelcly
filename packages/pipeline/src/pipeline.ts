@@ -57,12 +57,55 @@ export interface PipelineDeps {
 
 const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi };
 
-export async function runPipeline(deps: PipelineDeps): Promise<FetchOutcome[]> {
+/** A run's health at a glance (issue #9). */
+export interface RunSummary {
+  sources: Record<FetchOutcome['outcome'], number>; // `stored`: fetched with new content
+  failures: FetchOutcome[]; // failed and blocked Sources, with why
+  listingsCreated: number;
+  concerts: { new: number; updated: number; needingReview: number }; // needing review: all Concerts, not just this run's
+  llmCostUsd: number;
+}
+
+// Each Concert's row as a hash, to tell new and changed Concerts apart after a run.
+// shortcut: reads every Concert twice per run, and misses changes to Artists and Ticket Offers alone; add an updated_at column when that gets slow or matters.
+const concertHashes = async (db: Db) =>
+  new Map((await db.selectFrom('concert').select(['id', sql<string>`md5(concert::text)`.as('hash')]).execute()).map((c) => [c.id, c.hash]));
+
+/** fetch → extract → dedupe, then deletes expired Fetches. One failing Source never stops the others. */
+export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
+  const { db } = deps;
+  const startedAt = new Date();
+  const before = await concertHashes(db);
+
   const outcomes = await fetchSources(deps);
   await extractFetches(deps);
   await dedupeListings(deps);
   await deleteExpiredFetches(deps);
-  return outcomes;
+
+  const after = await concertHashes(db);
+  const { listings } = await db
+    .selectFrom('listing')
+    .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
+    .where('fetch.extracted_at', '>=', startedAt)
+    .select((eb) => eb.fn.countAll<string>().as('listings'))
+    .executeTakeFirstOrThrow();
+  const { needingReview } = await db
+    .selectFrom('concert')
+    .where('review_status', '=', 'needs_review')
+    .select((eb) => eb.fn.countAll<string>().as('needingReview'))
+    .executeTakeFirstOrThrow();
+  const count = (outcome: FetchOutcome['outcome']) => outcomes.filter((o) => o.outcome === outcome).length;
+  return {
+    sources: { stored: count('stored'), unchanged: count('unchanged'), failed: count('failed'), blocked: count('blocked') },
+    failures: outcomes.filter((o) => o.outcome === 'failed' || o.outcome === 'blocked'),
+    listingsCreated: Number(listings),
+    concerts: {
+      new: [...after.keys()].filter((id) => !before.has(id)).length,
+      updated: [...after].filter(([id, hash]) => before.has(id) && before.get(id) !== hash).length,
+      needingReview: Number(needingReview),
+    },
+    llmCostUsd: 0, // shortcut: no LLM calls yet; sum the extractor's and judge's usage here once they exist (#12)
+  };
 }
 
 export interface FetchOutcome {
