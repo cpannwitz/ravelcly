@@ -21,6 +21,8 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Artist {
@@ -42,10 +44,12 @@ export interface City {
 export interface Concert {
   end_at: Timestamp | null;
   id: Generated<string>;
+  licence_class: string | null;
   lifecycle_status: Generated<string>;
   local_date: string;
   review_reasons: Generated<string[]>;
   review_status: Generated<string>;
+  source_id: string | null;
   source_url: string | null;
   start_at: Timestamp | null;
   time_zone: string;
@@ -58,6 +62,11 @@ export interface ConcertArtist {
   concert_id: string;
   licence_class: string;
   source_id: string;
+}
+
+export interface ConcertPair {
+  concert_id: string;
+  other_concert_id: string;
 }
 
 export interface ExternalLink {
@@ -120,6 +129,18 @@ export interface Source {
   venue_id: string;
 }
 
+export interface TicketOffer {
+  availability: string | null;
+  concert_id: string;
+  currency: string | null;
+  id: Generated<string>;
+  licence_class: string;
+  price: Numeric | null;
+  seller: string | null;
+  source_id: string;
+  url: string;
+}
+
 export interface Venue {
   address: string | null;
   city_id: string;
@@ -137,9 +158,11 @@ export interface DB {
   city: City;
   concert: Concert;
   concert_artist: ConcertArtist;
+  concert_pair: ConcertPair;
   external_link: ExternalLink;
   fetch: Fetch;
   listing: Listing;
   source: Source;
+  ticket_offer: TicketOffer;
   venue: Venue;
 }
