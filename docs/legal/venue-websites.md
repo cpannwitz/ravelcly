@@ -16,6 +16,7 @@ The primary Source (Venue-first): iCal, RSS, JSON-LD, The Events Calendar REST, 
 - Ignoring robots.txt, or exceeding one fetch per Source per day.
 - Calling a venue's undocumented own API (e.g. Alter Schlachthof / Junge Garde `/api/getEvents`) before asking or inspecting politely: research says "ask or inspect politely first".
 - Downloading or re-hosting posters or photos: "poster URL (linked, never downloaded)" (VISION.md).
+- Content behind a login, paywall or CAPTCHA: §44b UrhG covers only lawfully accessible works (see [tdm-text-and-data-mining.md](tdm-text-and-data-mining.md)). The HTML reader (`readers/html.ts`) sends no credentials, never follows links, and reads nothing from a page with a password field or CAPTCHA.
 - Social-media-only venues (e.g. Kukulida, Instagram only): "off-limits" (no scraping of social networks, VISION.md).
 - Pulling a venue's ticket-shop page instead of its site: "counts as scraping a ticketing platform" (see [ticket-shops.md](ticket-shops.md)).
 - Committing raw Fetches or venue HTML to the public repo: Fetches "contain copyrighted venue pages and newsletter emails, so they live only in the database or a gitignored `evals/fixtures/`" (ADR 0002).
