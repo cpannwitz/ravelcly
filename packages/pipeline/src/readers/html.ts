@@ -11,80 +11,90 @@ const regex = z.string().transform((s, ctx) => {
     return z.NEVER;
   }
 });
-/** A CSS selector within one event, optionally `@attr` for an attribute instead of the text; '' is the event itself. */
+/** A CSS selector within one item, optionally `@attr` for an attribute instead of the text; '' is the item itself. */
 const selector = z.string();
 const HtmlConfig = z.object({
-  items: selector.min(1), // one element per event
+  items: selector.min(1), // one element per Listing
   fields: z.object({
     title: selector,
     startAt: selector, // its text is read with `date`
-    sourceKey: selector.optional(), // default: sourceUrl, plus the start when the link isn't unique on the page
     sourceUrl: selector.optional(),
     posterUrl: selector.optional(),
     description: selector.optional(),
     artists: selector.optional(), // every match is one Artist
     ticketUrl: selector.optional(),
   }),
-  // Named groups day, month and optional year, hour, minute, e.g. "Sa 12.12.2026 20:00". No year: the next such day.
+  // Named groups day, month and optional year, hour, minute, e.g. "Sa 12.12.2026 20:00". No year: the nearest such day.
   date: regex,
   tags: z.record(selector, z.string()).default({}), // selector → the Source's label kind
 });
 
-// A login, paywall or CAPTCHA page has nothing we may read: never extract from one (issue #11).
-const WALL = 'input[type=password], .g-recaptcha, .h-captcha, .cf-turnstile, #challenge-form';
-const DAY_MS = 24 * 3600 * 1000;
+// A page that shows a login, paywall or CAPTCHA instead of its programme: say so rather than read nothing (issue #11).
+const LOGIN_OR_CAPTCHA = 'input[type=password], .g-recaptcha, .h-captcha, .cf-turnstile, #challenge-form';
 
 // A thin scraper for a Venue without a feed: reads the one page fetched as its Source, never follows links.
 // shortcut: no end or doors time, and numeric months only; add them when a Venue's page needs them.
+// shortcut: links resolve against the Source URL, not a redirect target; register the page's final URL.
 export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => {
   const parsed = HtmlConfig.safeParse(config);
   if (!parsed.success) throw new Error(`invalid HTML config: ${z.prettifyError(parsed.error)}`);
   const { items, fields: f, date, tags } = parsed.data;
 
   const $ = cheerio.load(body);
-  if ($(WALL).length) throw new Error('the page is a login or CAPTCHA page');
+  if (!$(items).length && $(LOGIN_OR_CAPTCHA).length) throw new Error('the page is a login or CAPTCHA page');
 
   const pick = (item: cheerio.Cheerio<any>, spec: string) => {
-    const [sel, attr] = spec.split('@') as [string, string | undefined];
-    return (sel ? item.find(sel) : item).toArray().map((el) => {
-      const v = (attr ? $(el).attr(attr) : $(el).text())?.replace(/\s+/g, ' ').trim();
-      return v && attr && url ? URL.parse(v, url)?.href ?? v : v; // links on the page are relative to it
-    }).filter((v): v is string => !!v);
+    const at = spec.lastIndexOf('@'); // a selector may contain '@' itself, e.g. [href*="@"]
+    const [sel, attr] = at < 0 ? [spec, undefined] : [spec.slice(0, at), spec.slice(at + 1)];
+    return (sel ? item.find(sel) : item)
+      .toArray()
+      .map((el) => (attr ? $(el).attr(attr) : $(el).text())?.replace(/\s+/g, ' ').trim())
+      .filter((v): v is string => !!v);
   };
   const start = (text = '') => {
-    const g = text.match(date)?.groups;
-    if (!g?.day || !g.month) return {};
-    const md = `${g.month.padStart(2, '0')}-${g.day.padStart(2, '0')}`;
-    // No year: this year's date, unless it's already past (a day's grace for a late-night run), then next year's.
-    const year = g.year ?? String(fetchedAt.getUTCFullYear() + (`${fetchedAt.getUTCFullYear()}-${md}` < new Date(fetchedAt.getTime() - DAY_MS).toISOString().slice(0, 10) ? 1 : 0));
-    return parseVenueTime(`${year}-${md}${g.hour ? `T${g.hour}:${g.minute ?? '00'}` : ''}`, timeZone);
+    const parts = text.match(date)?.groups;
+    if (!parts?.day || !parts.month) return {};
+    const monthDay = `${parts.month.padStart(2, '0')}-${parts.day.padStart(2, '0')}`;
+    // No year: the one that puts the date nearest the Fetch, so "08.01." seen in December is next January.
+    const thisYear = fetchedAt.getUTCFullYear();
+    const nearest = [thisYear - 1, thisYear, thisYear + 1].sort(
+      (a, b) => Math.abs(Date.parse(`${a}-${monthDay}`) - fetchedAt.getTime()) - Math.abs(Date.parse(`${b}-${monthDay}`) - fetchedAt.getTime()),
+    )[0];
+    const year = parts.year ? parts.year.padStart(4, '20') : String(nearest); // "26" is 2026
+    return parseVenueTime(`${year}-${monthDay}${parts.hour ? `T${parts.hour}:${parts.minute ?? '00'}` : ''}`, timeZone);
   };
 
-  const events = $(items)
+  const listings = $(items)
     .toArray()
     .map((el) => {
       const item = $(el);
-      const one = (spec?: string) => (spec === undefined ? undefined : pick(item, spec)[0]);
-      const ticketUrl = one(f.ticketUrl);
-      const s = start(one(f.startAt));
+      const first = (spec?: string) => (spec === undefined ? undefined : pick(item, spec)[0]);
+      // Links on the page are relative to it; only web links count (not mailto: or javascript:).
+      const link = (spec?: string) => {
+        const value = first(spec);
+        const href = value ? URL.parse(value, url)?.href : undefined;
+        return href?.startsWith('http') ? href : undefined;
+      };
+      const ticketUrl = link(f.ticketUrl);
+      const startTime = start(first(f.startAt));
       return {
-        sourceKey: one(f.sourceKey),
-        title: one(f.title),
-        startAt: s.at,
-        localDate: s.date,
-        sourceUrl: one(f.sourceUrl),
-        posterUrl: one(f.posterUrl),
-        description: one(f.description),
+        title: first(f.title),
+        startAt: startTime.at,
+        localDate: startTime.date,
+        sourceUrl: link(f.sourceUrl),
+        posterUrl: link(f.posterUrl),
+        description: first(f.description),
         artists: f.artists ? pick(item, f.artists).map((name) => ({ name })) : [],
         ticketOffers: ticketUrl ? [{ url: ticketUrl }] : [],
         sourceTags: Object.entries(tags).flatMap(([field, kind]) => pick(item, field).map((value) => ({ value, field, kind }))),
       };
     });
 
-  const urls = events.map((e) => e.sourceUrl);
-  return events.map((e) => {
-    if (e.sourceKey) return e;
-    const shared = !e.sourceUrl || urls.indexOf(e.sourceUrl) !== urls.lastIndexOf(e.sourceUrl);
-    return { ...e, sourceKey: shared ? `${e.sourceUrl ?? e.title ?? ''}#${e.localDate ?? e.startAt?.toISOString() ?? ''}` : e.sourceUrl };
+  // A Listing is keyed by its link; one without, or sharing it with another on the page, adds its start.
+  // shortcut: a key changes when a shared link becomes unique or a linkless Listing moves, as in jsonld.ts; same-Concert matching merges them.
+  const urls = listings.map((l) => l.sourceUrl);
+  return listings.map((l) => {
+    const shared = !l.sourceUrl || urls.indexOf(l.sourceUrl) !== urls.lastIndexOf(l.sourceUrl);
+    return { ...l, sourceKey: shared ? `${l.sourceUrl ?? l.title ?? ''}#${l.localDate ?? l.startAt?.toISOString() ?? ''}` : l.sourceUrl };
   });
 };

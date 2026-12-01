@@ -65,7 +65,7 @@ it('reads a Venue page into Listings by its Source’s selectors', async () => {
         sourceUrl: 'https://venue.test/programm/new-year-folk.html',
       },
     },
-    // Two events share a link, so their start tells them apart.
+    // Two Listings share a link, so their start tells them apart.
     {
       status: 'ok',
       facts: {
@@ -90,7 +90,26 @@ it('reads a Venue page into Listings by its Source’s selectors', async () => {
   ]);
 });
 
-it('reads nothing from a login or CAPTCHA page', async () => {
+it('gives a date without a year the year nearest the Fetch', async () => {
+  const body = '<p class="i"><b>Last Week</b> 24.11. 21:00</p><p class="i"><b>Next Month</b> 05.01.</p><p class="i"><b>Short Year</b> 06.12.26</p>';
+  const yearless = { items: '.i', fields: { title: 'b', startAt: '' }, date: String.raw`(?<day>\d{1,2})\.(?<month>\d{1,2})\.(?<year>\d{2,4})?\s*(?:(?<hour>\d{1,2}):(?<minute>\d{2}))?` };
+  const listings = await read(yearless, body);
+  expect(listings.map((l) => (l.status === 'ok' ? (l.facts.localDate ?? l.facts.startAt) : l))).toEqual([
+    new Date('2026-11-24T20:00:00Z'), // past, not next November
+    '2027-01-05',
+    '2026-12-06',
+  ]);
+});
+
+it('keeps only web links, and reads other attributes as they are', async () => {
+  const body = '<p class="i"><b>Odd Links</b><time datetime="2026-12-12">Sat</time><a href="mailto:box@venue.test">Tickets</a></p>';
+  const odd = { items: '.i', fields: { title: 'b', startAt: 'time@datetime', ticketUrl: 'a@href' }, date: String.raw`(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})` };
+  expect(await read(odd, body)).toEqual([
+    { status: 'ok', facts: { ...empty, sourceKey: 'Odd Links#2026-12-12', title: 'Odd Links', localDate: '2026-12-12' } },
+  ]);
+});
+
+it('says so when a login or CAPTCHA page shows instead of the programme', async () => {
   for (const body of ['<form><input type="password"></form>', '<div class="g-recaptcha"></div>', '<div class="cf-turnstile"></div>']) {
     expect(await read(config, body)).toEqual([{ status: 'failed', error: expect.stringContaining('login or CAPTCHA') }]);
   }
