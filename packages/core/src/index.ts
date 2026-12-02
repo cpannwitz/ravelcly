@@ -3,11 +3,12 @@ import { z } from 'zod';
 const TicketOffer = z
   .object({
     seller: z.string().trim().min(1).optional(),
-    url: z.url(),
+    url: z.url().optional(), // none for a door price
     price: z.number().nonnegative().optional(), // in major units, e.g. 15.5
     currency: z.string().regex(/^[A-Z]{3}$/, 'ISO 4217 code').optional(),
     availability: z.enum(['available', 'sold_out', 'at_door_only']).optional(),
   })
+  .refine((o) => o.url !== undefined || o.price !== undefined, 'a Ticket Offer needs a link or a price')
   .refine((o) => o.price === undefined || o.currency !== undefined, 'a price needs its currency');
 
 /**
@@ -150,7 +151,7 @@ export interface ConcertListing {
 
 /**
  * A Concert's facts from its Listings, one per Source: all from the highest-ranked Listing, so they carry one Source
- * and licence class (ADR 0005); every Ticket Offer (the highest-ranked version of each URL); and a Review Status with its reasons.
+ * and licence class (ADR 0005); every Ticket Offer (the highest-ranked version of each URL, or of each linkless availability); and a Review Status with its reasons.
  */
 export function resolveConcert(
   listings: ConcertListing[],
@@ -187,7 +188,11 @@ export function resolveConcert(
   }
 
   const offers = new Map<string, ListingFacts['ticketOffers'][number] & { sourceId: string; licenceClass: string }>();
-  for (const l of ranked) for (const o of l.ticketOffers) if (!offers.has(o.url)) offers.set(o.url, { ...o, sourceId: l.sourceId, licenceClass: l.licenceClass });
+  for (const l of ranked)
+    for (const o of l.ticketOffers) {
+      const key = o.url ?? `linkless ${o.availability}`; // the identity ticket_offer keeps: a link, or the availability of a linkless offer
+      if (!offers.has(key)) offers.set(key, { ...o, sourceId: l.sourceId, licenceClass: l.licenceClass });
+    }
 
   return {
     sourceId: top.sourceId,

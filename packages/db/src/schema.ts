@@ -179,7 +179,7 @@ export interface TicketOffer {
   price: Numeric | null;
   seller: string | null;
   source_id: string;
-  url: string;
+  url: string | null;
 }
 
 export interface Venue {

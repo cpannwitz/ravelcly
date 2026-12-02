@@ -73,12 +73,13 @@ const read = (event: object) =>
     timeZone: 'Europe/Berlin',
   });
 
-it('skips an Offer without a link, such as a box-office price, since a Ticket Offer is a link', async () => {
+it('keeps a linkless Offer with a price, such as the Abendkasse, as a door sale; skips one with neither', async () => {
   const [listing] = await read({
     name: 'Box Office',
     offers: [
       { url: 'https://venue.test/gigs/1/', price: '20.00', priceCurrency: 'EUR' },
       { name: 'Abendkasse', price: '25.00', priceCurrency: 'EUR' },
+      { name: 'Sold at the Venue' },
     ],
   });
   expect(listing).toEqual({
@@ -88,7 +89,10 @@ it('skips an Offer without a link, such as a box-office price, since a Ticket Of
       sourceKey: 'Box Office#2026-12-04',
       title: 'Box Office',
       localDate: '2026-12-04',
-      ticketOffers: [{ url: 'https://venue.test/gigs/1/', price: 20, currency: 'EUR' }],
+      ticketOffers: [
+        { url: 'https://venue.test/gigs/1/', price: 20, currency: 'EUR' },
+        { price: 25, currency: 'EUR', availability: 'at_door_only' },
+      ],
     },
   });
 });

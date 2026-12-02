@@ -19,6 +19,7 @@ const AVAILABILITY: Record<string, 'available' | 'sold_out'> = {
   PreSale: 'available',
   SoldOut: 'sold_out',
 };
+const DOOR_SALE = /abendkasse|tageskasse|box office|at the door/i;
 
 /** Every node in a JSON-LD document, through @graph and ItemList wrappers. */
 const nodes = (v: unknown): Node[] =>
@@ -70,14 +71,13 @@ export const readJsonLd: Reader = ({ body, timeZone }) => {
         name: plainText(p) ?? plainText(p?.name),
         links: [p?.url, ...list(p?.sameAs)].map(str).filter(Boolean),
       })),
-      // A Ticket Offer needs a link: an Offer without one (e.g. an Abendkasse price) is skipped rather than made invalid.
-      // shortcut: its price is lost; keep such Offers if Ticket Offers ever allow no link.
-      ticketOffers: list(e.offers).filter((o) => str(o?.url)).map((o) => ({
+      // An Offer with neither link nor price is skipped rather than made invalid.
+      ticketOffers: list(e.offers).filter((o) => str(o?.url) || price(o?.price) !== undefined).map((o) => ({
         seller: plainText(o?.seller?.name) ?? plainText(o?.seller),
         url: str(o?.url),
         price: price(o?.price),
         currency: str(o?.priceCurrency),
-        availability: AVAILABILITY[term(o?.availability) ?? ''],
+        availability: DOOR_SALE.test(plainText(o?.name) ?? '') ? 'at_door_only' : AVAILABILITY[term(o?.availability) ?? ''],
       })),
     };
   });
