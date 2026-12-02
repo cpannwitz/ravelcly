@@ -30,7 +30,7 @@ const report = (outcomes: FetchOutcome[]) =>
 const summarize = ({ sources, failures, listings, concerts, llmCostUsd }: RunSummary) => {
   const fetched = sources.stored + sources.unchanged + sources.failed + sources.blocked;
   console.log(`Sources:  ${fetched} fetched (${sources.stored} new, ${sources.unchanged} unchanged, ${sources.failed} failed, ${sources.blocked} blocked)`);
-  console.log(`Listings: ${listings.created} created, ${listings.failed} failed, ${listings.unclassified} not yet classified as music or not`);
+  console.log(`Listings: ${listings.created} created, ${listings.failed} failed, ${listings.unclassified} not yet classified as music or not, ${listings.unparsedTimeText} with a time in their text that couldn't be read`);
   console.log(`Concerts: ${concerts.new} new, ${concerts.updated} updated, ${concerts.needingReview} needing review in total`);
   console.log(`LLM cost: $${llmCostUsd.toFixed(2)}`);
   if (failures.length) console.table(failures);

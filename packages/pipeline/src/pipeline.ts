@@ -70,7 +70,8 @@ export const readerFor = (format: string, model?: Model) => (format === 'html_ll
 export interface RunSummary {
   sources: Record<FetchOutcome['outcome'], number>; // `stored`: fetched with new content
   failures: FetchOutcome[]; // failed and blocked Sources, with why
-  listings: { created: number; failed: number; unclassified: number }; // `created` excludes failed ones; unclassified: all, not just this run's
+  // `created` excludes failed ones; unclassified: all, not just this run's; unparsedTimeText: this run's Listings with time-like text the reader couldn't read (#47)
+  listings: { created: number; failed: number; unclassified: number; unparsedTimeText: number };
   concerts: { new: number; updated: number; needingReview: number }; // needing review: all Concerts, not just this run's
   llmCostUsd: number;
 }
@@ -102,6 +103,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
     .select((eb) => [
       eb.fn.countAll<string>().filterWhere('listing.extraction_status', '!=', 'failed').as('created'),
       eb.fn.countAll<string>().filterWhere('listing.extraction_status', '=', 'failed').as('failed'),
+      eb.fn.countAll<string>().filterWhere('listing.unparsed_time_text', '=', true).as('unparsedTimeText'),
     ])
     .executeTakeFirstOrThrow();
   const { needingReview } = await db
@@ -118,7 +120,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
   return {
     sources: { stored: count('stored'), unchanged: count('unchanged'), failed: count('failed'), blocked: count('blocked') },
     failures: outcomes.filter((o) => o.outcome === 'failed' || o.outcome === 'blocked'),
-    listings: { created: Number(listings.created), failed: Number(listings.failed), unclassified: Number(unclassified) },
+    listings: { created: Number(listings.created), failed: Number(listings.failed), unclassified: Number(unclassified), unparsedTimeText: Number(listings.unparsedTimeText) },
     concerts: {
       new: [...after.keys()].filter((id) => !before.has(id)).length,
       updated: [...after].filter(([id, hash]) => before.has(id) && before.get(id) !== hash).length,
@@ -345,6 +347,7 @@ async function extractFetch(db: Db, f: FetchToRead, model?: Model): Promise<void
           artists: JSON.stringify(facts.artists),
           ticket_offers: JSON.stringify(facts.ticketOffers),
           source_tags: JSON.stringify(facts.sourceTags.map((t) => ({ ...t, language: f.language }))),
+          unparsed_time_text: facts.unparsedTimeText ?? false,
         })
         .execute();
       // A rejoined Listing skips dedupe, so its Artists are linked here; a reader fix may have found new ones.
@@ -629,6 +632,7 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       'listing.local_date as localDate',
       'listing.start_at as startAt',
       'listing.end_at as endAt',
+      'listing.doors_at as doorsAt',
       'listing.source_url as sourceUrl',
       'listing.place_description as placeDescription',
       'listing.latitude',

@@ -1,7 +1,7 @@
 import * as cheerio from 'cheerio';
 import { z } from 'zod';
 import type { Reader } from '../pipeline.ts';
-import { parseVenueTime } from './values.ts';
+import { freeTextTimes, parseVenueTime } from './values.ts';
 
 const regex = z.string().transform((s, ctx) => {
   try {
@@ -23,6 +23,7 @@ const HtmlConfig = z.object({
     description: selector.optional(),
     artists: selector.optional(), // every match is one Artist
     ticketUrl: selector.optional(),
+    timeText: selector.optional(), // text with start and doors times written by hand, read with `freeTextTimes`; every match counts
   }),
   // Named groups day, month and optional year, hour, minute, e.g. "Sa 12.12.2026 20:00". No year: the nearest such day.
   date: regex,
@@ -33,7 +34,8 @@ const HtmlConfig = z.object({
 const LOGIN_OR_CAPTCHA = 'input[type=password], .g-recaptcha, .h-captcha, .cf-turnstile, #challenge-form';
 
 // A thin scraper for a Venue without a feed: reads the one page fetched as its Source, never follows links.
-// shortcut: no end or doors time, and numeric months only; add them when a Venue's page needs them.
+// shortcut: no end time, and numeric months only; add them when a Venue's page needs them.
+// shortcut: a free-text start after midnight (doors 23:00, start 00:30) lands on the listed day; move it once a Venue writes one.
 // shortcut: links resolve against the Source URL, not a redirect target; register the page's final URL.
 export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => {
   const parsed = HtmlConfig.safeParse(config);
@@ -42,6 +44,7 @@ export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => 
 
   const $ = cheerio.load(body);
   if (!$(items).length && $(LOGIN_OR_CAPTCHA).length) throw new Error('the page is a login or CAPTCHA page');
+  $('br').replaceWith(' '); // "Einlass: 19 Uhr<br>Beginn: 20 Uhr" reads as two lines, not "UhrBeginn"
 
   const pick = (item: cheerio.Cheerio<any>, spec: string) => {
     const at = spec.lastIndexOf('@'); // a selector may contain '@' itself, e.g. [href*="@"]
@@ -51,7 +54,7 @@ export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => 
       .map((el) => (attr ? $(el).attr(attr) : $(el).text())?.replace(/\s+/g, ' ').trim())
       .filter((v): v is string => !!v);
   };
-  const start = (text = '') => {
+  const start = (text = ''): { at?: Date; date?: string; day?: string } => {
     const parts = text.match(date)?.groups;
     if (!parts?.day || !parts.month) return {};
     const monthDay = `${parts.month.padStart(2, '0')}-${parts.day.padStart(2, '0')}`;
@@ -60,8 +63,8 @@ export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => 
     const nearest = [thisYear - 1, thisYear, thisYear + 1].sort(
       (a, b) => Math.abs(Date.parse(`${a}-${monthDay}`) - fetchedAt.getTime()) - Math.abs(Date.parse(`${b}-${monthDay}`) - fetchedAt.getTime()),
     )[0];
-    const year = parts.year ? parts.year.padStart(4, '20') : String(nearest); // "26" is 2026
-    return parseVenueTime(`${year}-${monthDay}${parts.hour ? `T${parts.hour}:${parts.minute ?? '00'}` : ''}`, timeZone);
+    const day = `${parts.year ? parts.year.padStart(4, '20') : nearest}-${monthDay}`; // "26" is 2026
+    return { ...parseVenueTime(`${day}${parts.hour ? `T${parts.hour}:${parts.minute ?? '00'}` : ''}`, timeZone), day };
   };
 
   const listings = $(items)
@@ -77,10 +80,17 @@ export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => 
       };
       const ticketUrl = link(f.ticketUrl);
       const startTime = start(first(f.startAt));
+      const times = f.timeText === undefined ? {} : freeTextTimes(pick(item, f.timeText).join(' '));
+      const onDay = (time?: string) => (time && startTime.day ? parseVenueTime(`${startTime.day}T${time}`, timeZone).at : undefined);
+      const startAt = startTime.at ?? onDay(times.start);
       return {
+        // The key keeps to the start field's value, so a time added to the free text later doesn't change it.
+        keyStart: startTime.date ?? startTime.at?.toISOString(),
         title: first(f.title),
-        startAt: startTime.at,
-        localDate: startTime.date,
+        startAt,
+        localDate: startAt ? undefined : startTime.date,
+        doorsAt: onDay(times.doors),
+        ...(times.unparsed && { unparsedTimeText: true }),
         sourceUrl: link(f.sourceUrl),
         posterUrl: link(f.posterUrl),
         description: first(f.description),
@@ -93,8 +103,8 @@ export const readHtml: Reader = ({ body, url, fetchedAt, timeZone, config }) => 
   // A Listing is keyed by its link; one without, or sharing it with another on the page, adds its start.
   // shortcut: a key changes when a shared link becomes unique or a linkless Listing moves, as in jsonld.ts; same-Concert matching merges them.
   const urls = listings.map((l) => l.sourceUrl);
-  return listings.map((l) => {
+  return listings.map(({ keyStart, ...l }) => {
     const shared = !l.sourceUrl || urls.indexOf(l.sourceUrl) !== urls.lastIndexOf(l.sourceUrl);
-    return { ...l, sourceKey: shared ? `${l.sourceUrl ?? l.title ?? ''}#${l.localDate ?? l.startAt?.toISOString() ?? ''}` : l.sourceUrl };
+    return { ...l, sourceKey: shared ? `${l.sourceUrl ?? l.title ?? ''}#${keyStart ?? ''}` : l.sourceUrl };
   });
 };
