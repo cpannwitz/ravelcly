@@ -70,7 +70,7 @@ export const readerFor = (format: string, model?: Model) => (format === 'html_ll
 export interface RunSummary {
   sources: Record<FetchOutcome['outcome'], number>; // `stored`: fetched with new content
   failures: FetchOutcome[]; // failed and blocked Sources, with why
-  // `created` excludes failed ones; unclassified: all, not just this run's; unparsedTimeText: time-like text the reader couldn't read (#47)
+  // `created` excludes failed ones; unclassified: all, not just this run's; unparsedTimeText: this run's Listings with time-like text the reader couldn't read (#47)
   listings: { created: number; failed: number; unclassified: number; unparsedTimeText: number };
   concerts: { new: number; updated: number; needingReview: number }; // needing review: all Concerts, not just this run's
   llmCostUsd: number;

@@ -26,16 +26,17 @@ export function parseVenueTime(value: unknown, timeZone: string): { at?: Date; d
   }
 }
 
-// A clock time after its label: "Einlass: 19:00 Uhr", "Beginn 21 Uhr", "um 18", "Start: 20.00". Never a date like "14.12.".
-const clock = String.raw`\s*:?\s*(\d{1,2})(?:[:.](\d{2}))?\b(?!\.\d)`;
-// A bare "um" only before a clock time ("um 18 Uhr", "um 20:00"), not in prose like "um 20 Jahre".
-const START = new RegExp(String.raw`(?:\bBeginn|\bStart|\bum(?=\s+\d{1,2}(?:[:.]\d\d|\s*Uhr)))${clock}`, 'i');
-const DOORS = new RegExp(String.raw`\b(?:Einlass|Doors)${clock}`, 'i');
-const TIME_LIKE = /\d:\d\d|\d\s*Uhr\b/i;
+// A clock time after its label: "Einlass: 19:00 Uhr", "Beginn ab 21 Uhr", "Einlass um 19", "Start: 20.00".
+// Never a date: "VVK-Start: 1.12." and "14.12.2026" are not times.
+const CLOCK = String.raw`\s*:?\s*(?:(?:um|ab|gegen)\s+)?(?!\d{1,2}\.\d{1,2}\.)(\d{1,2})(?:[:.](\d{2}))?\b(?!\.\d)`;
+// A bare "um" only before a clock time ("um 18 Uhr", "um 20:00"), not in prose like "um 20 Jahre", nor after a doors label.
+const START = new RegExp(String.raw`(?:\bBeginn|\bStart|\b(?<!(?:Einlass|Doors)\s*:?\s*)um(?=\s+\d{1,2}(?:[:.]\d\d|\s*Uhr)))${CLOCK}`, 'i');
+const DOORS = new RegExp(String.raw`\b(?:Einlass|Doors)${CLOCK}`, 'i');
+const TIME_LIKE = /\d:\d\d|\d\s*Uhr\b/gi;
 
 /**
- * Start and doors times (`HH:MM`) as a Venue writes them by hand in German (issue #47). `unparsed`: the text looks like
- * it holds a time but none could be read, so the run summary shows when the wording drifts.
+ * Start and doors times (`HH:MM`) as a Venue writes them by hand in German (issue #47). `unparsed`: the text holds more
+ * time-like bits than were read, e.g. "Show 20 Uhr", so the run summary shows when the wording drifts.
  */
 export function freeTextTimes(text: string): { start?: string; doors?: string; unparsed?: true } {
   const read = (label: RegExp) => {
@@ -44,6 +45,6 @@ export function freeTextTimes(text: string): { start?: string; doors?: string; u
   };
   const start = read(START);
   const doors = read(DOORS);
-  if (!start && !doors) return TIME_LIKE.test(text) ? { unparsed: true } : {};
-  return { ...(start && { start }), ...(doors && { doors }) };
+  const unparsed = (text.match(TIME_LIKE)?.length ?? 0) > [start, doors].filter(Boolean).length;
+  return { ...(start && { start }), ...(doors && { doors }), ...(unparsed && { unparsed }) };
 }

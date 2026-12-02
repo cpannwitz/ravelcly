@@ -127,6 +127,9 @@ it('reads start and doors times from free text, however the Venue words them', a
     at('Wann Um', '2026-12-14', { startAt: '2026-12-14T17:00:00Z' }),
     at('Doors Only', '2026-12-18', { localDate: '2026-12-18', doorsAt: '2026-12-18T18:00:00Z' }),
     at('No Time', '2026-12-19', { localDate: '2026-12-19' }),
+    // "1.12." is a date, not a time; "um" after Einlass belongs to the doors
+    at('Um After Labels', '2026-12-21', { doorsAt: '2026-12-21T18:00:00Z', startAt: '2026-12-21T19:30:00Z' }),
+    at('One Time Unread', '2026-12-22', { localDate: '2026-12-22', doorsAt: '2026-12-22T18:00:00Z', unparsedTimeText: true }), // "Show 20 Uhr"
     at('Unread Time', '2026-12-20', { localDate: '2026-12-20', unparsedTimeText: true }), // counted in the run summary
   ]);
 });
