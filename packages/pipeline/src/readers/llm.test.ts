@@ -39,6 +39,16 @@ const read = (answer: unknown) => {
   return { model, listings };
 };
 
+it('shows the model the page text with absolute links, without scripts', async () => {
+  const { model, listings } = read({ listings: [] });
+  await listings;
+  const prompt = JSON.stringify(model.doGenerateCalls[0]!.prompt);
+  expect(prompt).toContain('The Testers');
+  expect(prompt).toContain('https://venue.test/gigs/testers');
+  expect(prompt).toContain('https://tickets.test/1');
+  expect(prompt).not.toContain('tracking');
+});
+
 it('reads an unstructured Venue page into Listings, classified as music or not', async () => {
   const { listings } = read({
     listings: [

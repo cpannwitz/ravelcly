@@ -56,14 +56,21 @@ export const MUSIC_RULE =
   'of something else, such as a reading, film screening, theatre or dance show, market, tour, talk, workshop or party ' +
   'with background music. When the listing does not make it clear, answer that it is music.';
 
-/** Classifies Listings as music or town events in one call. Throws when the model's answer doesn't fit. */
+// Each verdict names its event's `n`: a bare list of booleans let the live model shift answers onto the wrong events.
+const Verdicts = z.object({ verdicts: z.array(z.object({ n: z.number().int(), isMusic: z.boolean() })).describe('one per event, with its n') });
+
+/** Classifies Listings as music or town events in one call. Throws when the model's answer leaves one out. */
 export async function classifyMusic(model: Model, listings: ListingToClassify[]): Promise<boolean[]> {
   const { output } = await generateText({
     model,
-    output: Output.object({ schema: z.object({ isMusic: z.array(z.boolean()).describe('one verdict per event, in the given order') }) }),
-    system: `You classify events listed by a venue. ${MUSIC_RULE}`,
-    prompt: JSON.stringify(listings.map((l) => ({ ...l, description: l.description?.slice(0, MAX_DESCRIPTION_CHARS) }))),
+    output: Output.object({ schema: Verdicts }),
+    system: `You classify events listed by a venue, judging each on its own. ${MUSIC_RULE}`,
+    prompt: JSON.stringify(listings.map((l, n) => ({ n, ...l, description: l.description?.slice(0, MAX_DESCRIPTION_CHARS) }))),
   });
-  if (output.isMusic.length !== listings.length) throw new Error(`asked about ${listings.length} events, got ${output.isMusic.length} verdicts`);
-  return output.isMusic;
+  const byN = new Map(output.verdicts.map((v) => [v.n, v.isMusic]));
+  return listings.map((_, n) => {
+    const verdict = byN.get(n);
+    if (verdict === undefined) throw new Error(`no verdict for event ${n}`);
+    return verdict;
+  });
 }

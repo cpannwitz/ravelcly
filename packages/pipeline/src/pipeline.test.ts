@@ -1348,7 +1348,7 @@ function llm(pageListings: unknown[] = []) {
       const question = prompt.findLast((m) => m.role === 'user')!.content.find((p) => p.type === 'text')!;
       const answer = asksForListings
         ? { listings: pageListings }
-        : { isMusic: (JSON.parse(question.text) as { title: string }[]).map((l) => !/Stadtführung|Flohmarkt/.test(l.title)) };
+        : { verdicts: (JSON.parse(question.text) as { n: number; title: string }[]).map((l) => ({ n: l.n, isMusic: !/Stadtführung|Flohmarkt/.test(l.title) })) };
       return {
         content: [{ type: 'text', text: JSON.stringify(answer) }],
         finishReason: { unified: 'stop', raw: 'stop' },

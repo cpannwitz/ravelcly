@@ -30,7 +30,7 @@ function pageText(body: string, url: string | undefined): string {
   $('script, style, noscript, template, svg, iframe, head').remove();
   $('a[href]').each((_, a) => {
     const href = URL.parse($(a).attr('href')!, url)?.href;
-    if (href?.startsWith('http')) $(a).append(` <${href}>`);
+    if (href?.startsWith('http')) $(a).text(`${$(a).text()} [${href}]`); // .text() escapes; a string to .append() is parsed as HTML
   });
   $('br, p, div, li, tr, h1, h2, h3, h4, h5, h6, article, section').after('\n');
   return $('body').text().replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim().slice(0, MAX_PAGE_CHARS);
