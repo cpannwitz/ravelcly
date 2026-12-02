@@ -59,4 +59,9 @@ describe('scoreFetch', () => {
       music: { correct: 1, total: 2 },
     });
   });
+
+  it('leaves an exact match to its own label rather than an earlier label of the same date', () => {
+    const labels = [label({ key: '0', title: 'Support Night' }), label({ key: '1' })];
+    expect(scoreFetch(labels, [extracted()], tz)).toMatchObject({ found: 1, fields: { title: 1 } });
+  });
 });

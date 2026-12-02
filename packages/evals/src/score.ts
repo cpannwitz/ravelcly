@@ -71,27 +71,32 @@ export function scoreFetch(labels: LabelledListing[], extracted: ListingFacts[],
     fields: Object.fromEntries(fields.map((f) => [f, 0])) as Record<Field, number>,
     music: { correct: 0, total: 0 },
   };
-  for (const label of labels) {
-    const sameTitle = (l: (typeof unpaired)[number]) => norm(l.title) === norm(label.title);
-    const i = [
-      unpaired.findIndex((l) => l.date === label.date && sameTitle(l)),
-      unpaired.findIndex((l) => l.date === label.date),
-      unpaired.findIndex(sameTitle),
-    ].find((i) => i >= 0);
-    if (i === undefined) continue;
-    const [l] = unpaired.splice(i, 1);
+  // Exact matches first, so a fallback never takes a Listing that a later label matches exactly.
+  const pairs = new Map<LabelledListing, (typeof unpaired)[number]>();
+  const pair = (match: (label: LabelledListing, l: (typeof unpaired)[number]) => boolean) => {
+    for (const label of labels.filter((label) => !pairs.has(label))) {
+      const i = unpaired.findIndex((l) => match(label, l));
+      if (i >= 0) pairs.set(label, unpaired.splice(i, 1)[0]!);
+    }
+  };
+  const sameTitle = (label: LabelledListing, l: (typeof unpaired)[number]) => norm(l.title) === norm(label.title);
+  pair((label, l) => l.date === label.date && sameTitle(label, l));
+  pair((label, l) => l.date === label.date);
+  pair(sameTitle);
+
+  for (const [label, l] of pairs) {
     score.found++;
     const correct: Record<Field, boolean> = {
-      title: norm(l!.title) === norm(label.title),
-      artists: sameSet(l!.artists, label.artists),
-      date: l!.date === label.date,
-      start: l!.start === label.start,
-      url: l!.url === label.url,
-      ticketUrls: sameSet(l!.ticketUrls, label.ticketUrls),
+      title: norm(l.title) === norm(label.title),
+      artists: sameSet(l.artists, label.artists),
+      date: l.date === label.date,
+      start: l.start === label.start,
+      url: l.url === label.url,
+      ticketUrls: sameSet(l.ticketUrls, label.ticketUrls),
     };
     for (const f of fields) score.fields[f] += Number(correct[f]);
     score.music.total++;
-    score.music.correct += Number(l!.facts.isMusic === label.isMusic); // unclassified counts as wrong
+    score.music.correct += Number(l.facts.isMusic === label.isMusic); // unclassified counts as wrong
   }
   score.extra = unpaired.length;
   return score;

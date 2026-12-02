@@ -94,13 +94,22 @@ export async function draft(db: Db, model: Model): Promise<void> {
 
   const venueOf = new Map((await fetchRows(db, fetches.map((l) => l.fetchId))).map((f) => [f.id, f.venue_id]));
   const known = new Set(pairs.map((p) => [p.a, p.b].sort().join()));
-  const all = fetches.flatMap((l) => l.listings.map((listing) => ({ fetchId: l.fetchId, listing })));
+  // Fetches gone since labelling (a retired Source) have no Venue and pair with nothing.
+  const all = fetches.filter((l) => venueOf.has(l.fetchId)).flatMap((l) => l.listings.map((listing) => ({ fetchId: l.fetchId, source: l.source, listing })));
   for (const [i, a] of all.entries()) {
     for (const b of all.slice(i + 1)) {
-      if (a.fetchId === b.fetchId || a.listing.date !== b.listing.date || venueOf.get(a.fetchId) !== venueOf.get(b.fetchId)) continue;
+      // Dedupe never asks about two Listings of one Source: its source key links them.
+      if (a.source === b.source || a.listing.date !== b.listing.date || venueOf.get(a.fetchId) !== venueOf.get(b.fetchId)) continue;
       const [refA, refB] = [ref(a.fetchId, a.listing.key), ref(b.fetchId, b.listing.key)];
       if (known.has([refA, refB].sort().join())) continue;
-      const { verdict } = await judgeSameConcert(model, toJudge(a.listing), toJudge(b.listing));
+      let verdict;
+      try {
+        ({ verdict } = await judgeSameConcert(model, toJudge(a.listing), toJudge(b.listing)));
+      } catch (e) {
+        console.warn(`${refA} / ${refB} not drafted, label it by hand or draft again: ${e instanceof Error ? e.message : e}`);
+        continue;
+      }
+      if (verdict === 'unsure') console.warn(`${refA} / ${refB}: the model is unsure, drafted as different`);
       pairs.push({ a: refA, b: refB, same: verdict === 'same', reviewed: false });
     }
   }
@@ -114,7 +123,7 @@ type Output = { kind: 'fetch'; score: FetchScore } | { kind: 'pair'; correct: bo
 const ratio = (n: number, d: number) => (d ? n / d : null);
 
 /** The eval set's totals: per-field accuracy over all labelled Listings, is-music over those found, same-Concert over all pairs. */
-export function summarize(outputs: Output[]) {
+function summarize(outputs: Output[]) {
   const scores = outputs.flatMap((o) => (o.kind === 'fetch' ? [o.score] : []));
   const pairs = outputs.flatMap((o) => (o.kind === 'pair' ? [o] : []));
   const sum = (pick: (s: FetchScore) => number) => scores.reduce((n, s) => n + pick(s), 0);
@@ -154,6 +163,7 @@ export async function run(db: Db, base: Model, options: { modelId: string; llm: 
     ...[...labelsOf.keys()].map((fetchId) => ({ kind: 'fetch' as const, fetchId })),
     ...pairs.filter((p) => listingOf(p.a) && listingOf(p.b)).map((p) => ({ kind: 'pair' as const, a: p.a, b: p.b })),
   ];
+  if (!items.length) throw new Error('No labels to score: pin Fetches and draft their labels first (README, Evals)');
   const sameOf = new Map(pairs.map((p) => [`${p.a} ${p.b}`, p.same]));
 
   const task = async (item: Item): Promise<Output> => {
@@ -167,8 +177,9 @@ export async function run(db: Db, base: Model, options: { modelId: string; llm: 
       // shortcut: the judge sees labelled facts, not descriptions; feed it the Fetch's Listings if evals and production diverge.
       const rule = matchConcert(concert(a), [{ id: 'b', ...concert(b) }]);
       const judged = rule !== null && 'unclear' in rule;
-      const same = judged ? (await judgeSameConcert(model, toJudge(a.listing), toJudge(b.listing))).verdict === 'same' : rule !== null;
-      return { kind: 'pair', correct: same === sameOf.get(`${item.a} ${item.b}`), judged };
+      const verdict = judged ? (await judgeSameConcert(model, toJudge(a.listing), toJudge(b.listing))).verdict : rule ? 'same' : 'different';
+      // "unsure" leaves both Concerts to review, so it is never right
+      return { kind: 'pair', correct: verdict === (sameOf.get(`${item.a} ${item.b}`) ? 'same' : 'different'), judged };
     }
     const f = rows.get(item.fetchId)!;
     const reader: Reader | undefined = options.llm ? readLlm(model) : readerFor(f.format, model);
