@@ -101,6 +101,36 @@ it('gives a date without a year the year nearest the Fetch', async () => {
   ]);
 });
 
+it('reads start and doors times from free text, however the Venue words them', async () => {
+  const ostpolLike = {
+    items: '.programme li',
+    fields: { title: '.title', startAt: 'time@datetime', timeText: 'p.text' },
+    date: String.raw`(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})`,
+  };
+  const at = (title: string, day: string, times: { doorsAt?: string; startAt?: string; localDate?: string; unparsedTimeText?: true }) => ({
+    status: 'ok',
+    facts: {
+      ...empty,
+      sourceKey: `${title}#${day}`, // the day only, so a time added later keeps the key
+      title,
+      ...times,
+      ...(times.doorsAt && { doorsAt: new Date(times.doorsAt) }),
+      ...(times.startAt && { startAt: new Date(times.startAt) }),
+    },
+  });
+  // Dresden is UTC+1 in December.
+  expect(await read(ostpolLike, fixture('venue-free-text-times.html'))).toEqual([
+    at('Labels With Colons', '2026-12-04', { doorsAt: '2026-12-04T19:00:00Z', startAt: '2026-12-04T20:00:00Z' }),
+    at('Times In One Line', '2026-12-05', { doorsAt: '2026-12-05T18:00:00Z', startAt: '2026-12-05T19:00:00Z' }),
+    at('No Colon After Einlass', '2026-12-06', { doorsAt: '2026-12-06T18:00:00Z', startAt: '2026-12-06T19:00:00Z' }),
+    at('No Uhr', '2026-12-11', { doorsAt: '2026-12-11T18:00:00Z', startAt: '2026-12-11T19:00:00Z' }),
+    at('Wann Um', '2026-12-14', { startAt: '2026-12-14T17:00:00Z' }),
+    at('Doors Only', '2026-12-18', { localDate: '2026-12-18', doorsAt: '2026-12-18T18:00:00Z' }),
+    at('No Time', '2026-12-19', { localDate: '2026-12-19' }),
+    at('Unread Time', '2026-12-20', { localDate: '2026-12-20', unparsedTimeText: true }), // counted in the run summary
+  ]);
+});
+
 it('keeps only web links, and reads other attributes as they are', async () => {
   const body = '<p class="i"><b>Odd Links</b><time datetime="2026-12-12">Sat</time><a href="mailto:box@venue.test">Tickets</a></p>';
   const odd = { items: '.i', fields: { title: 'b', startAt: 'time@datetime', ticketUrl: 'a@href' }, date: String.raw`(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})` };

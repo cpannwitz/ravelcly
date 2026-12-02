@@ -127,6 +127,7 @@ export interface Listing {
   start_at: Timestamp | null;
   ticket_offers: Generated<Json>;
   title: string | null;
+  unparsed_time_text: Generated<boolean>;
 }
 
 export interface ReviewConcerts {

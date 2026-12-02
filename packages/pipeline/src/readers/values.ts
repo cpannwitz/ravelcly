@@ -25,3 +25,25 @@ export function parseVenueTime(value: unknown, timeZone: string): { at?: Date; d
     return {}; // e.g. 2026-02-30
   }
 }
+
+// A clock time after its label: "Einlass: 19:00 Uhr", "Beginn 21 Uhr", "um 18", "Start: 20.00". Never a date like "14.12.".
+const clock = String.raw`\s*:?\s*(\d{1,2})(?:[:.](\d{2}))?\b(?!\.\d)`;
+// A bare "um" only before a clock time ("um 18 Uhr", "um 20:00"), not in prose like "um 20 Jahre".
+const START = new RegExp(String.raw`(?:\bBeginn|\bStart|\bum(?=\s+\d{1,2}(?:[:.]\d\d|\s*Uhr)))${clock}`, 'i');
+const DOORS = new RegExp(String.raw`\b(?:Einlass|Doors)${clock}`, 'i');
+const TIME_LIKE = /\d:\d\d|\d\s*Uhr\b/i;
+
+/**
+ * Start and doors times (`HH:MM`) as a Venue writes them by hand in German (issue #47). `unparsed`: the text looks like
+ * it holds a time but none could be read, so the run summary shows when the wording drifts.
+ */
+export function freeTextTimes(text: string): { start?: string; doors?: string; unparsed?: true } {
+  const read = (label: RegExp) => {
+    const [, hour, minute = '00'] = text.match(label) ?? [];
+    return hour && +hour < 24 && +minute < 60 ? `${hour.padStart(2, '0')}:${minute}` : undefined;
+  };
+  const start = read(START);
+  const doors = read(DOORS);
+  if (!start && !doors) return TIME_LIKE.test(text) ? { unparsed: true } : {};
+  return { ...(start && { start }), ...(doors && { doors }) };
+}

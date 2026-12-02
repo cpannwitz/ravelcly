@@ -69,7 +69,8 @@
                 "fields": {
                   "title": "span.font-medium",
                   "startAt": "time@datetime",
-                  "ticketUrl": "a[href*=\"tixforgigs.com/Event/\"]@href"
+                  "ticketUrl": "a[href*=\"tixforgigs.com/Event/\"]@href",
+                  "timeText": "p"
                 },
                 "date": "(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})"
               }

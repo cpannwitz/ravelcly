@@ -37,6 +37,8 @@ export const ListingFacts = z
     longitude: z.number().min(-180).max(180).optional(),
     // Music or a town event; set by a reader that classifies (the LLM extractor), else by the pipeline's classify step
     isMusic: z.boolean().optional(),
+    // The reader found text that looks like a time but couldn't read it (issue #47); counted in the run summary
+    unparsedTimeText: z.boolean().optional(),
   })
   .refine((l) => l.startAt || l.localDate, { message: 'needs a start or a local date', path: ['startAt'] });
 export type ListingFacts = z.infer<typeof ListingFacts>;
@@ -140,6 +142,7 @@ export interface ConcertListing {
   localDate: string;
   startAt: Date | null;
   endAt: Date | null;
+  doorsAt: Date | null;
   sourceUrl: string | null;
   placeDescription: string | null;
   latitude: number | null;
@@ -181,7 +184,7 @@ export function resolveConcert(
   if (listings.length === 1) {
     const shaky = [
       top.extractionStatus === 'partial' && 'partially extracted',
-      !top.startAt && 'no start time',
+      !top.startAt && !top.doorsAt && 'no start time', // doors are enough (issue #47)
       top.sourceRank !== 'venue' && "not the Venue's own Source",
     ].filter((s) => s !== false);
     if (shaky.length) reasons.push(`single shaky Listing: ${shaky.join(', ')}`);

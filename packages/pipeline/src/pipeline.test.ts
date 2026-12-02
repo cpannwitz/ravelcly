@@ -567,7 +567,7 @@ describe('pipeline run', () => {
     expect(summary).toEqual({
       sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
       failures: [{ source: 'other-venue-ical', outcome: 'failed', error: 'HTTP 502' }],
-      listings: { created: 2, failed: 1, unclassified: 0 },
+      listings: { created: 2, failed: 1, unclassified: 0, unparsedTimeText: 0 },
       concerts: { new: 2, updated: 0, needingReview: 0 },
       llmCostUsd: llmCallCost, // one is-music call for the feed's Listings
     });
@@ -579,6 +579,28 @@ describe('pipeline run', () => {
       listings: { created: 2, failed: 1, unclassified: 0 },
       concerts: { new: 0, updated: 1, needingReview: 0 },
     });
+  });
+
+  it('reviews a Concert whose start sits in free text only when the time could not be read, and counts those (issue #47)', async () => {
+    const pageUrl = 'https://free-text.test/';
+    const page = `<ul>
+      <li><b>Read Times</b><time datetime="2026-12-12">Sa</time><p>Einlass 19:00 Uhr | Beginn: 20 Uhr</p></li>
+      <li><b>Doors Only</b><time datetime="2026-12-13">So</time><p>Einlass: 19 Uhr</p></li>
+      <li><b>Unread Time</b><time datetime="2026-12-14">Mo</time><p>Los geht's gegen 20 Uhr</p></li>
+    </ul>`;
+    const config = { items: 'li', fields: { title: 'b', startAt: 'time@datetime', timeText: 'p' }, date: String.raw`(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})` };
+    await loadRegistry(db, {
+      cities: [{ ...registry.cities[0]!, venues: [{ slug: 'free-text', name: 'Free Text', sources: [{ slug: 'free-text-html', format: 'html', url: pageUrl, sourceRank: 'venue', language: 'de', licenceClass: 'open', config }] }] }],
+    });
+    const summary = await run(serve({ [pageUrl]: () => new Response(page) }).fetcher);
+
+    expect(summary.listings).toEqual({ created: 3, failed: 0, unclassified: 0, unparsedTimeText: 1 });
+    const reviewed = await db.selectFrom('concert').select(['title', 'start_at', 'review_reasons']).orderBy('title').execute();
+    expect(reviewed).toEqual([
+      { title: 'Doors Only', start_at: null, review_reasons: [] },
+      { title: 'Read Times', start_at: new Date('2026-12-12T19:00:00Z'), review_reasons: [] },
+      { title: 'Unread Time', start_at: null, review_reasons: ['single shaky Listing: no start time'] },
+    ]);
   });
 
   it('waits between requests to the same host', async () => {
@@ -1483,7 +1505,7 @@ describe('LLM extractor and is-music', () => {
     const down = new MockLanguageModelV4({ doGenerate: async () => { throw new Error('provider down'); } });
     const first = await runPipeline({ db, fetcher: serve({ [feedUrl]: withTour }).fetcher, model: down, hostDelayMs: 0 });
 
-    expect(first.listings).toEqual({ created: 2, failed: 1, unclassified: 2 });
+    expect(first.listings).toEqual({ created: 2, failed: 1, unclassified: 2, unparsedTimeText: 0 });
     expect(await concerts()).toEqual([]);
 
     await aDayPasses();
