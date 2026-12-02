@@ -34,6 +34,8 @@ export const ListingFacts = z
     placeDescription: z.string().trim().min(1).optional(),
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
+    // Music or a town event; set by a reader that classifies (the LLM extractor), else by the pipeline's classify step
+    isMusic: z.boolean().optional(),
   })
   .refine((l) => l.startAt || l.localDate, { message: 'needs a start or a local date', path: ['startAt'] });
 export type ListingFacts = z.infer<typeof ListingFacts>;

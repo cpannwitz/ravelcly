@@ -112,6 +112,7 @@ export interface Listing {
   extraction_status: string;
   fetch_id: string;
   id: Generated<string>;
+  is_music: boolean | null;
   latitude: number | null;
   local_date: string | null;
   longitude: number | null;

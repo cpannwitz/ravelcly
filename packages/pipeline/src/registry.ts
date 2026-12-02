@@ -2,7 +2,7 @@ import type { Db } from '@stagepoi/db';
 
 interface RegistrySource {
   slug: string;
-  format: 'ical' | 'rss' | 'json_ld' | 'json_api' | 'html' | 'newsletter';
+  format: 'ical' | 'rss' | 'json_ld' | 'json_api' | 'html' | 'html_llm' | 'newsletter';
   url: string;
   sourceRank: 'venue' | 'ticket_shop' | 'city_listing' | 'aggregator';
   language: string;
