@@ -65,3 +65,48 @@ it('reads schema.org Events from JSON-LD into Listings', async () => {
     { status: 'failed', sourceKey: '#2026-12-5', error: expect.stringContaining('title') },
   ]);
 });
+
+const read = (event: object) =>
+  readListings(readJsonLd, {
+    body: `<script type="application/ld+json">${JSON.stringify({ '@type': 'MusicEvent', startDate: '2026-12-04', ...event })}</script>`,
+    fetchedAt: new Date('2026-11-20T06:00:00Z'),
+    timeZone: 'Europe/Berlin',
+  });
+
+it('skips an Offer without a link, such as a box-office price, since a Ticket Offer is a link', async () => {
+  const [listing] = await read({
+    name: 'Box Office',
+    offers: [
+      { url: 'https://venue.test/gigs/1/', price: '20.00', priceCurrency: 'EUR' },
+      { name: 'Abendkasse', price: '25.00', priceCurrency: 'EUR' },
+    ],
+  });
+  expect(listing).toEqual({
+    status: 'ok',
+    facts: {
+      ...empty,
+      sourceKey: 'Box Office#2026-12-04',
+      title: 'Box Office',
+      localDate: '2026-12-04',
+      ticketOffers: [{ url: 'https://venue.test/gigs/1/', price: 20, currency: 'EUR' }],
+    },
+  });
+});
+
+it('decodes HTML entities in names and descriptions', async () => {
+  const [listing] = await read({
+    name: '5. S&auml;chsischer Sludge-Kongress &ndash; <3 Fest',
+    description: 'Rock &amp; Roll',
+    performer: { name: 'Buzz Kull &amp; Future Faces' },
+    offers: { url: 'https://venue.test/t', seller: { name: 'Tix &amp; Gigs' } },
+  });
+  expect(listing).toMatchObject({
+    status: 'ok',
+    facts: {
+      title: '5. Sächsischer Sludge-Kongress – <3 Fest',
+      description: 'Rock & Roll',
+      artists: [{ name: 'Buzz Kull & Future Faces' }],
+      ticketOffers: [{ seller: 'Tix & Gigs' }],
+    },
+  });
+});

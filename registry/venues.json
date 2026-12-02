@@ -77,6 +77,21 @@
           ]
         },
         {
+          "slug": "chemiefabrik",
+          "name": "Chemiefabrik",
+          "sources": [
+            {
+              "slug": "chemiefabrik-json-ld",
+              "format": "json_ld",
+              "url": "https://www.chemiefabrik.info/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": { "follow": "a[href*=\"/gigs/\"]" }
+            }
+          ]
+        },
+        {
           "slug": "hole-of-fame",
           "name": "Hole of Fame",
           "sources": [
