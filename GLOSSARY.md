@@ -32,7 +32,7 @@ _Avoid_: Band, Act, Performer
 A reference from an Artist to the same Artist on another service (MusicBrainz, Spotify, Bandcamp, SoundCloud, YouTube, a website), with that service's ID and URL.
 
 **Ticket Offer**:
-One place where tickets for a Concert are sold (box office, Eventim, Reservix…), with its link and, if known, price, currency and availability (available, sold out, at the door only). Stagepoi links to Ticket Offers; it never sells tickets.
+One place where tickets for a Concert are sold (box office, Eventim, Reservix…), with its link if it has one (a door price has none) and, if known, price, currency and availability (available, sold out, at the door only). It has at least a link or a price. Stagepoi links to Ticket Offers; it never sells tickets.
 _Avoid_: Ticket link, Ticket
 
 **Festival**:

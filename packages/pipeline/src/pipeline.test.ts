@@ -908,6 +908,41 @@ describe('dedupe across Sources', () => {
     ]);
   });
 
+  it('keeps one row per linked offer and one per linkless door price, updated when the price changes', async () => {
+    const feed = 'https://door-venue.test/feed';
+    await loadRegistry(db, {
+      cities: [
+        {
+          ...registry.cities[0]!,
+          venues: [{ slug: 'door-venue', name: 'Door Venue', sources: [{ slug: 'door-venue-json-ld', format: 'json_ld', url: feed, sourceRank: 'venue', language: 'de', licenceClass: 'open' }] }],
+        },
+      ],
+    });
+    const page = (door: string) =>
+      `<script type="application/ld+json">${JSON.stringify({
+        '@type': 'MusicEvent',
+        url: 'https://door-venue.test/1',
+        name: 'Door Gig',
+        startDate: '2099-12-13T20:00',
+        offers: [
+          { url: 'https://tickets.test/1', price: '20.00', priceCurrency: 'EUR' },
+          { name: 'Abendkasse', price: door, priceCurrency: 'EUR' },
+        ],
+      })}</script>`;
+    const offers = () => db.selectFrom('ticket_offer').select(['url', 'price', 'availability']).orderBy('url').execute();
+
+    await run(serve({ [feed]: () => new Response(page('25.00')) }).fetcher);
+    await aDayPasses();
+    await run(serve({ [feed]: () => new Response(page('25.00')) }).fetcher);
+    await aDayPasses();
+    await run(serve({ [feed]: () => new Response(page('28.00')) }).fetcher);
+
+    expect(await offers()).toEqual([
+      { url: 'https://tickets.test/1', price: '20', availability: null },
+      { url: null, price: '28', availability: 'at_door_only' },
+    ]);
+  });
+
   it('lets Artist names break ties, and leaves pairs it cannot decide to the LLM judge', async () => {
     await loadRegistry(db, withShop);
     await run(

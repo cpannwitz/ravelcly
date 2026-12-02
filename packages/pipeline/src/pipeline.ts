@@ -701,10 +701,13 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       source_id: o.sourceId,
       licence_class: o.licenceClass,
     };
+    // A linked offer is the same offer by its link; a linkless one (a door price) by its availability.
     await db
       .insertInto('ticket_offer')
-      .values({ ...values, concert_id: concertId, url: o.url })
-      .onConflict((oc) => oc.columns(['concert_id', 'url']).doUpdateSet(values))
+      .values({ ...values, concert_id: concertId, url: o.url ?? null })
+      .onConflict((oc) =>
+        (o.url ? oc.columns(['concert_id', 'url']).where('url', 'is not', null) : oc.columns(['concert_id', 'availability']).where('url', 'is', null)).doUpdateSet(values),
+      )
       .execute();
   }
 }
