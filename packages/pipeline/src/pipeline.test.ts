@@ -85,7 +85,7 @@ function serve(routes: Record<string, Route> = { [feedUrl]: icsRoute }) {
 }
 
 const run = (fetcher: Fetcher = serve().fetcher) =>
-  runPipeline({ db, fetcher, model: new MockLanguageModelV4(), hostDelayMs: 0 });
+  runPipeline({ db, fetcher, model: llm(), hostDelayMs: 0 });
 
 const aDayPasses = () =>
   db.updateTable('source').set({ last_fetched_at: sql<Date>`last_fetched_at - interval '1 day'` }).execute();
@@ -261,6 +261,7 @@ describe('pipeline run', () => {
       local_date: date,
       start_at: new Date(`${date}T19:00:00Z`),
       artists: JSON.stringify(artists),
+      is_music: true,
     });
     await db
       .insertInto('listing')
@@ -560,21 +561,21 @@ describe('pipeline run', () => {
   it('sums up each run: Sources, Listings, Concerts and LLM cost', async () => {
     await loadRegistry(db, twoSources);
     const down = () => new Response('down', { status: 502 });
-    const summary = await runPipeline({ db, fetcher: serve({ [feedUrl]: icsRoute, [otherUrl]: down }).fetcher, hostDelayMs: 0 });
+    const summary = await run(serve({ [feedUrl]: icsRoute, [otherUrl]: down }).fetcher);
 
     expect(summary).toEqual({
       sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
       failures: [{ source: 'other-venue-ical', outcome: 'failed', error: 'HTTP 502' }],
-      listings: { created: 2, failed: 1 },
+      listings: { created: 2, failed: 1, unclassified: 0 },
       concerts: { new: 2, updated: 0, needingReview: 0 },
-      llmCostUsd: 0,
+      llmCostUsd: llmCallCost, // one is-music call for the feed's Listings
     });
 
     await aDayPasses();
     const renamed: Route = () => new Response(ics.replace('SUMMARY:The Testers', 'SUMMARY:The Testers (acoustic)'));
-    expect(await runPipeline({ db, fetcher: serve({ [feedUrl]: renamed, [otherUrl]: down }).fetcher, hostDelayMs: 0 })).toMatchObject({
+    expect(await run(serve({ [feedUrl]: renamed, [otherUrl]: down }).fetcher)).toMatchObject({
       sources: { stored: 1, unchanged: 0, failed: 1, blocked: 0 },
-      listings: { created: 2, failed: 1 },
+      listings: { created: 2, failed: 1, unclassified: 0 },
       concerts: { new: 0, updated: 1, needingReview: 0 },
     });
   });
@@ -746,7 +747,7 @@ describe('re-extraction', () => {
     expect(await db.selectFrom('listing').select('extraction_status').execute()).toEqual([{ extraction_status: 'failed' }]);
 
     await loadRegistry(db, apiRegistry({ items: 'data', fields: { sourceKey: 'id', title: 'name', startAt: 'begins', artists: 'acts[]' } }));
-    await reextractFetches({ db }, { failed: true });
+    await reextractFetches({ db, model: llm() }, { failed: true });
 
     expect(await db.selectFrom('listing').select('extraction_status').execute()).toEqual([{ extraction_status: 'ok' }]);
     expect((await concerts()).map((c) => c.title)).toEqual(['API Gig']);
@@ -1271,3 +1272,90 @@ describe('dedupe across Sources', () => {
     });
   });
 });
+
+describe('LLM extractor and is-music', () => {
+  const pageUrl = 'https://page-venue.test/programm';
+  const withPage: Registry = {
+    cities: [
+      {
+        ...registry.cities[0]!,
+        venues: [
+          ...registry.cities[0]!.venues,
+          {
+            slug: 'page-venue',
+            name: 'Page Venue',
+            sources: [{ slug: 'page-venue-html', format: 'html_llm', url: pageUrl, sourceRank: 'venue', language: 'de', licenceClass: 'open' }],
+          },
+        ],
+      },
+    ],
+  };
+  const pageListings = [
+    { title: 'The Testers', date: '2026-12-12', startTime: '21:00', artists: ['The Testers'], isMusic: true },
+    { title: 'Flohmarkt im Hof', date: '2026-12-13', artists: [], isMusic: false },
+  ];
+  // The iCal feed lists a town event too.
+  const withTour: Route = () => new Response(ics.replace('Late Night Jam', 'Stadtführung Neustadt'));
+  const servePage = (feed: Route = withTour) => serve({ [feedUrl]: feed, [pageUrl]: () => new Response('<p>Programm</p>') }).fetcher;
+
+  const musicListings = () =>
+    db.selectFrom('listing').select(['title', 'is_music']).where('extraction_status', '!=', 'failed').orderBy('title').execute();
+
+  it('keeps town events out of Concerts, whether the LLM extractor or a deterministic reader found them', async () => {
+    await loadRegistry(db, withPage);
+    const summary = await runPipeline({ db, fetcher: servePage(), model: llm(pageListings), hostDelayMs: 0 });
+
+    expect(await musicListings()).toEqual([
+      { title: 'Flohmarkt im Hof', is_music: false },
+      { title: 'Stadtführung Neustadt', is_music: false },
+      { title: 'The Testers', is_music: true },
+      { title: 'The Testers', is_music: true },
+    ]);
+    expect((await concerts()).map((c) => [c.title, c.venue])).toEqual([
+      ['The Testers', 'example-venue'],
+      ['The Testers', 'page-venue'],
+    ]);
+    expect(summary.llmCostUsd).toBeCloseTo(2 * llmCallCost); // one extraction, one classification of the feed's Listings
+  });
+
+  it('keeps Listings out of Concerts until they are classified, retrying on the next run', async () => {
+    await loadRegistry(db, registry);
+    const down = new MockLanguageModelV4({ doGenerate: async () => { throw new Error('provider down'); } });
+    const first = await runPipeline({ db, fetcher: serve({ [feedUrl]: withTour }).fetcher, model: down, hostDelayMs: 0 });
+
+    expect(first.listings).toEqual({ created: 2, failed: 1, unclassified: 2 });
+    expect(await concerts()).toEqual([]);
+
+    await aDayPasses();
+    const second = await runPipeline({ db, fetcher: serve({ [feedUrl]: withTour }).fetcher, model: llm(), hostDelayMs: 0 });
+
+    expect(second.sources.unchanged).toBe(1); // nothing re-extracted: the stored Listings are classified
+    expect(second.listings.unclassified).toBe(0);
+    expect((await concerts()).map((c) => c.title)).toEqual(['The Testers']);
+  });
+});
+
+const llmCallCost = 0.0005;
+
+/**
+ * AI SDK mock model answering whichever question the call's output schema asks: a page holds `pageListings`,
+ * and a Listing is music unless its title names a town event. Each call costs `llmCallCost`, reported as OpenRouter does.
+ */
+function llm(pageListings: unknown[] = []) {
+  return new MockLanguageModelV4({
+    doGenerate: async ({ prompt, responseFormat }) => {
+      const asksForListings = JSON.stringify(responseFormat).includes('"listings"');
+      const question = prompt.findLast((m) => m.role === 'user')!.content.find((p) => p.type === 'text')!;
+      const answer = asksForListings
+        ? { listings: pageListings }
+        : { verdicts: (JSON.parse(question.text) as { n: number; title: string }[]).map((l) => ({ n: l.n, isMusic: !/Stadtführung|Flohmarkt/.test(l.title) })) };
+      return {
+        content: [{ type: 'text', text: JSON.stringify(answer) }],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: { inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } },
+        providerMetadata: { openrouter: { usage: { cost: llmCallCost } } },
+        warnings: [],
+      };
+    },
+  });
+}

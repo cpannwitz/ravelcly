@@ -4,10 +4,24 @@ import { createDb } from '@stagepoi/db';
 import { loadRegistry, type Registry } from './registry.ts';
 import { startTracing } from './tracing.ts';
 import { pinnedFetches, retireSource } from './retention.ts';
-import { dedupeListings, extractFetches, fetchSources, reextractFetches, runPipeline, type Fetcher, type FetchOutcome, type RunSummary } from './pipeline.ts';
+import { openRouterModel } from './llm.ts';
+import {
+  classifyListings,
+  dedupeListings,
+  extractFetches,
+  fetchSources,
+  reextractFetches,
+  runPipeline,
+  type Fetcher,
+  type FetchOutcome,
+  type RunSummary,
+} from './pipeline.ts';
 
 // The pipeline adds politeness, robots/TDM checks and conditional requests in front of plain fetch.
 const fetcher: Fetcher = fetch;
+// Without OPENROUTER_API_KEY, `html_llm` Sources and the is-music check wait, and nothing new becomes a Concert.
+const model = openRouterModel();
+if (!model) console.warn('OPENROUTER_API_KEY is not set: no Listing is classified, so no new Concerts this time.');
 const report = (outcomes: FetchOutcome[]) =>
   outcomes.length
     ? console.table(outcomes)
@@ -16,7 +30,7 @@ const report = (outcomes: FetchOutcome[]) =>
 const summarize = ({ sources, failures, listings, concerts, llmCostUsd }: RunSummary) => {
   const fetched = sources.stored + sources.unchanged + sources.failed + sources.blocked;
   console.log(`Sources:  ${fetched} fetched (${sources.stored} new, ${sources.unchanged} unchanged, ${sources.failed} failed, ${sources.blocked} blocked)`);
-  console.log(`Listings: ${listings.created} created, ${listings.failed} failed`);
+  console.log(`Listings: ${listings.created} created, ${listings.failed} failed, ${listings.unclassified} not yet classified as music or not`);
   console.log(`Concerts: ${concerts.new} new, ${concerts.updated} updated, ${concerts.needingReview} needing review in total`);
   console.log(`LLM cost: $${llmCostUsd.toFixed(2)}`);
   if (failures.length) console.table(failures);
@@ -30,18 +44,21 @@ const commands = {
   // `fetch <source slug>` fetches just that Source, for debugging; the once-a-day limit still applies
   // (docs/legal/venue-websites.md forbids more).
   fetch: async (db, [source]) => report(await fetchSources({ db, fetcher }, { source })),
-  extract: (db) => extractFetches({ db }),
+  extract: async (db) => {
+    await extractFetches({ db, model });
+    await classifyListings({ db, model });
+  },
   dedupe: (db) => dedupeListings({ db }),
   // `reextract --source <slug>` and/or `--failed`: re-reads stored Fetches after a reader or config fix, then dedupes.
   reextract: async (db, args) => {
     const { values } = parseArgs({ args, options: { source: { type: 'string' }, failed: { type: 'boolean' } } });
     if (!values.source && !values.failed) throw new Error('reextract needs --source <slug> and/or --failed');
-    await reextractFetches({ db }, values);
+    await reextractFetches({ db, model }, values);
   },
   // fetch → extract → dedupe, then deletes unpinned Fetches older than 90 days. Cron runs this (README).
   // Exits non-zero when a Source failed or was blocked (it needs a look), after every other Source has run.
   run: async (db) => {
-    const summary = await runPipeline({ db, fetcher });
+    const summary = await runPipeline({ db, fetcher, model });
     summarize(summary);
     if (summary.failures.length) process.exitCode = 1;
   },

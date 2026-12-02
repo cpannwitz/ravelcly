@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import * as cheerio from 'cheerio';
 import { sql } from 'kysely';
-import type { LanguageModel } from 'ai';
 import {
   externalLinkService,
   isLineupTba,
@@ -19,7 +18,9 @@ import { readHtml } from './readers/html.ts';
 import { readIcal } from './readers/ical.ts';
 import { readJsonApi } from './readers/jsonapi.ts';
 import { readJsonLd } from './readers/jsonld.ts';
+import { readLlm } from './readers/llm.ts';
 import { readRss } from './readers/rss.ts';
+import { classifyMusic, withCost, type Model } from './llm.ts';
 import { politeClient, decodeBody, responseOptOut } from './polite.ts';
 import { deleteExpiredFetches, retireSource } from './retention.ts';
 import { promoteVenueCandidates } from './venue-candidates.ts';
@@ -54,17 +55,21 @@ export async function readListings(reader: Reader, input: FetchInput): Promise<E
 export interface PipelineDeps {
   db: Db;
   fetcher: Fetcher;
-  model?: LanguageModel; // unused until the LLM extractor (#12)
+  model?: Model; // for the LLM extractor and the is-music check; without one, both wait for a run that has one
   hostDelayMs?: number; // minimum gap between requests to one host
 }
 
 const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi, html: readHtml };
+// The LLM gate (issue #12): only content of public web pages and feeds goes to an LLM, an allow-list so a new format
+// stays out until added here. Newsletters are allowed by docs/legal/openrouter.md, but join once their reader does (#19).
+const publicFormats = ['ical', 'rss', 'json_ld', 'json_api', 'html', 'html_llm'];
+const readerFor = (format: string, model?: Model) => (format === 'html_llm' ? model && readLlm(model) : readers[format]);
 
 /** A run's health at a glance (issue #9). */
 export interface RunSummary {
   sources: Record<FetchOutcome['outcome'], number>; // `stored`: fetched with new content
   failures: FetchOutcome[]; // failed and blocked Sources, with why
-  listings: { created: number; failed: number }; // `created` excludes failed ones
+  listings: { created: number; failed: number; unclassified: number }; // `created` excludes failed ones; unclassified: all, not just this run's
   concerts: { new: number; updated: number; needingReview: number }; // needing review: all Concerts, not just this run's
   llmCostUsd: number;
 }
@@ -79,9 +84,12 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
   const { db } = deps;
   const startedAt = new Date();
   const before = await concertHashes(db);
+  const counted = deps.model && withCost(deps.model);
+  const model = counted?.model;
 
   const outcomes = await fetchSources(deps);
-  await extractFetches(deps);
+  await extractFetches({ db, model });
+  await classifyListings({ db, model });
   await dedupeListings(deps);
   await deleteExpiredFetches(deps);
 
@@ -99,17 +107,23 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
     .selectFrom('review_concerts')
     .select((eb) => eb.fn.countAll<string>().as('needingReview'))
     .executeTakeFirstOrThrow();
+  const { unclassified } = await db
+    .selectFrom('listing')
+    .select((eb) => eb.fn.countAll<string>().as('unclassified'))
+    .where('is_music', 'is', null)
+    .where('extraction_status', '!=', 'failed')
+    .executeTakeFirstOrThrow();
   const count = (outcome: FetchOutcome['outcome']) => outcomes.filter((o) => o.outcome === outcome).length;
   return {
     sources: { stored: count('stored'), unchanged: count('unchanged'), failed: count('failed'), blocked: count('blocked') },
     failures: outcomes.filter((o) => o.outcome === 'failed' || o.outcome === 'blocked'),
-    listings: { created: Number(listings.created), failed: Number(listings.failed) },
+    listings: { created: Number(listings.created), failed: Number(listings.failed), unclassified: Number(unclassified) },
     concerts: {
       new: [...after.keys()].filter((id) => !before.has(id)).length,
       updated: [...after].filter(([id, hash]) => before.has(id) && before.get(id) !== hash).length,
       needingReview: Number(needingReview),
     },
-    llmCostUsd: 0, // shortcut: no LLM calls yet; sum the extractor's and judge's usage here once they exist (#12)
+    llmCostUsd: counted?.costUsd() ?? 0,
   };
 }
 
@@ -267,15 +281,15 @@ const fetchesToRead = (db: Db) =>
 type FetchToRead = Awaited<ReturnType<ReturnType<typeof fetchesToRead>['execute']>>[number];
 
 /** Turns successful Fetches that haven't been extracted yet into Listings. */
-export async function extractFetches({ db }: Pick<PipelineDeps, 'db'>): Promise<void> {
-  for (const f of await fetchesToRead(db).where('fetch.extracted_at', 'is', null).execute()) await extractFetch(db, f);
+export async function extractFetches({ db, model }: Pick<PipelineDeps, 'db' | 'model'>): Promise<void> {
+  for (const f of await fetchesToRead(db).where('fetch.extracted_at', 'is', null).execute()) await extractFetch(db, f, model);
 }
 
 /**
  * Re-runs extraction on stored Fetches of one Source and/or those with failed Listings, after a reader or
  * config fix, then dedupes. Each Fetch's Listings are replaced; Concerts are never deleted.
  */
-export async function reextractFetches({ db }: Pick<PipelineDeps, 'db'>, options: { source?: string; failed?: boolean }): Promise<void> {
+export async function reextractFetches({ db, model }: Pick<PipelineDeps, 'db' | 'model'>, options: { source?: string; failed?: boolean }): Promise<void> {
   let query = fetchesToRead(db);
   if (options.source) query = query.where('source.slug', '=', options.source);
   if (options.failed) {
@@ -283,14 +297,15 @@ export async function reextractFetches({ db }: Pick<PipelineDeps, 'db'>, options
       exists(selectFrom('listing').whereRef('listing.fetch_id', '=', 'fetch.id').where('listing.extraction_status', '=', 'failed')),
     );
   }
-  for (const f of await query.execute()) await extractFetch(db, f);
+  for (const f of await query.execute()) await extractFetch(db, f, model);
+  await classifyListings({ db, model });
   await dedupeListings({ db });
 }
 
 /** Reads one Fetch into Listings, replacing any it had. A replaced Listing's Concert passes to its successor with the same source key. */
-async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
-  const reader = readers[f.format];
-  if (!reader || f.body === null) return; // no reader for this format yet
+async function extractFetch(db: Db, f: FetchToRead, model?: Model): Promise<void> {
+  const reader = readerFor(f.format, model);
+  if (!reader || f.body === null) return; // no reader for this format yet, or the LLM extractor without a model
 
   const listings = await readListings(reader, { body: f.body, url: f.url, fetchedAt: f.fetched_at, timeZone: f.time_zone, config: f.config });
   await db.transaction().execute(async (tx) => {
@@ -304,12 +319,14 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
         continue;
       }
       const { facts } = l;
-      const concertId = concertOf.get(facts.sourceKey) ?? null;
+      const concertId = facts.isMusic === false ? null : (concertOf.get(facts.sourceKey) ?? null);
       await tx
         .insertInto('listing')
         .values({
           fetch_id: f.id,
           concert_id: concertId,
+          // A Listing rejoining its Concert replaces one already judged music, so it needn't be asked again.
+          is_music: facts.isMusic ?? (concertId ? true : null),
           extraction_status: l.status,
           extraction_error: l.status === 'partial' ? l.error : null,
           source_key: facts.sourceKey,
@@ -335,6 +352,42 @@ async function extractFetch(db: Db, f: FetchToRead): Promise<void> {
     for (const id of new Set(concertOf.values())) await refreshConcert(tx, id);
     await tx.updateTable('fetch').set({ extracted_at: new Date() }).where('id', '=', f.id).execute();
   });
+}
+
+/**
+ * Asks the model whether each unclassified Listing is music, one call per Fetch. A failed call leaves its Listings
+ * unclassified and so out of Concerts, until a later run classifies them.
+ */
+export async function classifyListings({ db, model }: Pick<PipelineDeps, 'db' | 'model'>): Promise<void> {
+  if (!model) return;
+  const listings = await db
+    .selectFrom('listing')
+    .innerJoin('fetch', 'fetch.id', 'listing.fetch_id')
+    .innerJoin('source', 'source.id', 'fetch.source_id')
+    .select(['listing.id', 'listing.fetch_id', 'listing.title', 'listing.artists', 'listing.source_tags', 'listing.description'])
+    .where('listing.is_music', 'is', null)
+    .where('listing.extraction_status', '!=', 'failed')
+    .where('source.format', 'in', publicFormats)
+    .orderBy('listing.fetch_id')
+    .orderBy('listing.id')
+    .execute();
+  for (const batch of Object.values(Object.groupBy(listings, (l) => l.fetch_id))) {
+    let verdicts: boolean[];
+    try {
+      verdicts = await classifyMusic(
+        model,
+        batch!.map((l) => ({
+          title: l.title!, // stored Listings that didn't fail always carry one (ListingFacts)
+          artists: (l.artists as ListingFacts['artists']).map((a) => a.name),
+          tags: (l.source_tags as ListingFacts['sourceTags']).map((t) => t.value),
+          ...(l.description && { description: l.description }),
+        })),
+      );
+    } catch {
+      continue; // the run summary counts what's still unclassified
+    }
+    for (const [i, l] of batch!.entries()) await db.updateTable('listing').set({ is_music: verdicts[i]! }).where('id', '=', l.id).execute();
+  }
 }
 
 /**
@@ -374,6 +427,7 @@ export async function dedupeListings({ db }: Pick<PipelineDeps, 'db'>): Promise<
       'city.time_zone',
     ])
     .where('listing.extraction_status', 'in', ['ok', 'partial'])
+    .where('listing.is_music', '=', true) // town events, and Listings not classified yet, never become Concerts
     .where('listing.concert_id', 'is', null)
     // Higher-ranked Sources first, so the others match against their Concerts; the rest only makes the order stable.
     .orderBy(sql`array_position(${sourceRanks}::text[], source.source_rank)`)
