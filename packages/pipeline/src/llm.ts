@@ -48,9 +48,9 @@ export interface ListingToClassify {
 // shortcut: the description is cut to this many characters; raise it if the eval set shows misses on short titles.
 const MAX_DESCRIPTION_CHARS = 500;
 
-// The founder's line between Concerts and town events; keep it in step with the extractor's `isMusic` description.
+// The founder's line between Concerts and town events, for the classifier and the LLM extractor alike.
 // Leans to "music" when unsure: a wrong yes is one Concert too many, a wrong no hides a gig for good.
-const MUSIC_RULE =
+export const MUSIC_RULE =
   'An event is music when live music or a DJ set is the main reason to go: concerts, gigs, club nights, DJ parties, ' +
   'open mics, jam sessions, karaoke nights and festivals all count. It is not music when music is only a side part ' +
   'of something else, such as a reading, film screening, theatre or dance show, market, tour, talk, workshop or party ' +

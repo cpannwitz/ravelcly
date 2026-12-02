@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
-import { generateText, Output, type LanguageModel } from 'ai';
+import { generateText, Output } from 'ai';
 import { z } from 'zod';
+import { MUSIC_RULE, type Model } from '../llm.ts';
 import type { Reader } from '../pipeline.ts';
 import { parseVenueTime } from './values.ts';
 
@@ -15,7 +16,7 @@ const LlmListings = z.object({
       artists: z.array(z.string()).describe('performers named for this event, in billing order'),
       url: z.string().optional().describe("the event's own page, if linked"),
       ticketUrl: z.string().optional(),
-      isMusic: z.boolean().describe('live music or a DJ set is the main reason to go'),
+      isMusic: z.boolean().describe(MUSIC_RULE),
     }),
   ),
 });
@@ -37,11 +38,12 @@ function pageText(body: string, url: string | undefined): string {
 
 /**
  * The LLM extractor: a Venue page with no structure a selector could rely on → candidate Listings, each
- * classified as music or not. Reads only the one page, like the HTML reader. Never give it anything but a
- * public page (the LLM gate, docs/legal/openrouter.md).
+ * classified as music or not. Reads only the one page, like the HTML reader.
+ * shortcut: a page the model fails on (outage, malformed answer) stays one failed Listing until `reextract --failed`
+ * or the page changes; retry such Fetches automatically if outages turn out to be common.
  */
 export const readLlm =
-  (model: LanguageModel): Reader =>
+  (model: Model): Reader =>
   async ({ body, url, fetchedAt, timeZone }) => {
     const { output } = await generateText({
       model,

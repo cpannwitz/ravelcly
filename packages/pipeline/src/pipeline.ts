@@ -60,6 +60,9 @@ export interface PipelineDeps {
 }
 
 const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi, html: readHtml };
+// The LLM gate (issue #12): only content of public web pages and feeds goes to an LLM, an allow-list so a new format
+// stays out until added here. Newsletters are allowed by docs/legal/openrouter.md, but join once their reader does (#19).
+const publicFormats = ['ical', 'rss', 'json_ld', 'json_api', 'html', 'html_llm'];
 const readerFor = (format: string, model?: Model) => (format === 'html_llm' ? model && readLlm(model) : readers[format]);
 
 /** A run's health at a glance (issue #9). */
@@ -353,8 +356,7 @@ async function extractFetch(db: Db, f: FetchToRead, model?: Model): Promise<void
 
 /**
  * Asks the model whether each unclassified Listing is music, one call per Fetch. A failed call leaves its Listings
- * unclassified and so out of Concerts, until a later run classifies them. The LLM gate: only public pages go to an
- * LLM, so newsletter Listings wait for the newsletter reader (#19).
+ * unclassified and so out of Concerts, until a later run classifies them.
  */
 export async function classifyListings({ db, model }: Pick<PipelineDeps, 'db' | 'model'>): Promise<void> {
   if (!model) return;
@@ -365,7 +367,7 @@ export async function classifyListings({ db, model }: Pick<PipelineDeps, 'db' | 
     .select(['listing.id', 'listing.fetch_id', 'listing.title', 'listing.artists', 'listing.source_tags', 'listing.description'])
     .where('listing.is_music', 'is', null)
     .where('listing.extraction_status', '!=', 'failed')
-    .where('source.format', '!=', 'newsletter')
+    .where('source.format', 'in', publicFormats)
     .orderBy('listing.fetch_id')
     .orderBy('listing.id')
     .execute();

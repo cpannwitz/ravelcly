@@ -21,6 +21,7 @@ import {
 const fetcher: Fetcher = fetch;
 // Without OPENROUTER_API_KEY, `html_llm` Sources and the is-music check wait, and nothing new becomes a Concert.
 const model = openRouterModel();
+if (!model) console.warn('OPENROUTER_API_KEY is not set: no Listing is classified, so no new Concerts this time.');
 const report = (outcomes: FetchOutcome[]) =>
   outcomes.length
     ? console.table(outcomes)
