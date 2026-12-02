@@ -8,15 +8,16 @@ The primary Source (Venue-first): iCal, RSS, JSON-LD, The Events Calendar REST, 
 
 ## Allowed
 - Fetching each site politely (VISION.md "Politeness"): "at most one request every few seconds per site, at most one fetch per Source per day, robots.txt respected, skip unchanged content, and an honest User-Agent with a project contact address". Until the domain exists, the contact is the GitHub repo URL.
+- Following links from a Venue's programme page to its per-Concert pages (e.g. Chemiefabrik's `/gigs/<id>/`), when the Source's config names them (`follow`): the daily limit counts the Source, so the programme page and up to 100 same-site pages make one daily fetch, each page robots/TDM-checked, throttled and conditionally requested like any other (founder's decision, issue #31). Links to other sites are never followed, and an opt-out on any of these pages retires the whole Source, as for a single-page Source.
 - Prefer published feeds (`.ics`, RSS, JSON-LD, `wp-json/tribe/events/v1`) over HTML.
 - Extracting Concert facts: title, Artists, Venue, start/end/doors, Ticket Offers (link, price, availability), source link, Lifecycle Status.
 - Storing links found on the page (Artist pages, Bandcamp/SoundCloud/YouTube links) as candidate External Links.
 
 ## Forbidden / restricted
-- Ignoring robots.txt, or exceeding one fetch per Source per day.
+- Ignoring robots.txt, or exceeding one fetch per Source per day (followed pages included, see above).
 - Calling a venue's undocumented own API (e.g. Alter Schlachthof / Junge Garde `/api/getEvents`) before asking or inspecting politely: research says "ask or inspect politely first".
 - Downloading or re-hosting posters or photos: "poster URL (linked, never downloaded)" (VISION.md).
-- Content behind a login, paywall or CAPTCHA: §44b UrhG covers only lawfully accessible works (see [tdm-text-and-data-mining.md](tdm-text-and-data-mining.md)). The HTML reader (`readers/html.ts`) sends no credentials, never follows links, and reads nothing from a page with a password field or CAPTCHA.
+- Content behind a login, paywall or CAPTCHA: §44b UrhG covers only lawfully accessible works (see [tdm-text-and-data-mining.md](tdm-text-and-data-mining.md)). The HTML reader (`readers/html.ts`) sends no credentials, never follows links itself (only `fetchSources` does, as above), and reads nothing from a page with a password field or CAPTCHA.
 - Social-media-only venues (e.g. Kukulida, Instagram only): "off-limits" (no scraping of social networks, VISION.md).
 - Pulling a venue's ticket-shop page instead of its site: "counts as scraping a ticketing platform" (see [ticket-shops.md](ticket-shops.md)).
 - Committing raw Fetches or venue HTML to the public repo: Fetches "contain copyrighted venue pages and newsletter emails, so they live only in the database or a gitignored `evals/fixtures/`" (ADR 0002).

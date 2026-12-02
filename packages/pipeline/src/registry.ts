@@ -7,7 +7,7 @@ interface RegistrySource {
   sourceRank: 'venue' | 'ticket_shop' | 'city_listing' | 'aggregator';
   language: string;
   licenceClass: 'open' | 'non_commercial';
-  config?: Record<string, unknown>; // reader config, e.g. a JSON API's field paths
+  config?: Record<string, unknown>; // reader config, e.g. a JSON API's field paths; `follow`: a CSS selector for links to per-Concert pages
 }
 
 export interface Registry {
