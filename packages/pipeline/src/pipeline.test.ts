@@ -927,9 +927,10 @@ describe('dedupe across Sources', () => {
         offers: [
           { url: 'https://tickets.test/1', price: '20.00', priceCurrency: 'EUR' },
           { name: 'Abendkasse', price: door, priceCurrency: 'EUR' },
+          { name: 'Vorverkauf', price: '18.00', priceCurrency: 'EUR' }, // linkless, no availability
         ],
       })}</script>`;
-    const offers = () => db.selectFrom('ticket_offer').select(['url', 'price', 'availability']).orderBy('url').execute();
+    const offers = () => db.selectFrom('ticket_offer').select(['url', 'price', 'availability']).orderBy('url').orderBy('price').execute();
 
     await run(serve({ [feed]: () => new Response(page('25.00')) }).fetcher);
     await aDayPasses();
@@ -939,6 +940,7 @@ describe('dedupe across Sources', () => {
 
     expect(await offers()).toEqual([
       { url: 'https://tickets.test/1', price: '20', availability: null },
+      { url: null, price: '18', availability: null },
       { url: null, price: '28', availability: 'at_door_only' },
     ]);
   });

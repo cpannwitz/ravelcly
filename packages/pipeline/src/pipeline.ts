@@ -702,12 +702,16 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       licence_class: o.licenceClass,
     };
     // A linked offer is the same offer by its link; a linkless one (a door price) by its availability.
+    // shortcut: a linkless offer whose availability changes (available → sold_out) gets a second row; key it by name if that shows up.
     await db
       .insertInto('ticket_offer')
       .values({ ...values, concert_id: concertId, url: o.url ?? null })
-      .onConflict((oc) =>
-        (o.url ? oc.columns(['concert_id', 'url']).where('url', 'is not', null) : oc.columns(['concert_id', 'availability']).where('url', 'is', null)).doUpdateSet(values),
-      )
+      .onConflict((oc) => {
+        const target = o.url
+          ? oc.columns(['concert_id', 'url']).where('url', 'is not', null)
+          : oc.columns(['concert_id', 'availability']).where('url', 'is', null);
+        return target.doUpdateSet(values);
+      })
       .execute();
   }
 }
