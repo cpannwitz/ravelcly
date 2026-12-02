@@ -55,7 +55,7 @@ export const asLabel = (l: ListingFacts, timeZone: string) => ({
   date: l.localDate ?? localDate(l.startAt!, timeZone), // ListingFacts carries one of them
   start: l.startAt && wallTime(l.startAt, timeZone),
   url: l.sourceUrl,
-  ticketUrls: l.ticketOffers.map((o) => o.url),
+  ticketUrls: l.ticketOffers.flatMap((o) => o.url ?? []), // a door price has no link to score
 });
 
 /**
