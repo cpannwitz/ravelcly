@@ -51,6 +51,7 @@ export interface Concert {
   lineup_tba: Generated<boolean>;
   local_date: string;
   longitude: number | null;
+  merged_into: string | null;
   open_stage: Generated<boolean>;
   place_description: string | null;
   review_decision: string | null;
@@ -73,6 +74,8 @@ export interface ConcertArtist {
 
 export interface ConcertPair {
   concert_id: string;
+  judgement: string | null;
+  judgement_reason: string | null;
   other_concert_id: string;
 }
 

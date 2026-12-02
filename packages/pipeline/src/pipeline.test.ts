@@ -935,7 +935,73 @@ describe('dedupe across Sources', () => {
       },
     ]);
     const id = (title: string) => rows.find((r) => r.title === title)!.id;
-    expect(await db.selectFrom('concert_pair').selectAll().execute()).toEqual([{ concert_id: id('Floor two'), other_concert_id: id('Floor one') }]);
+    expect(await db.selectFrom('concert_pair').select(['concert_id', 'other_concert_id']).execute()).toEqual([{ concert_id: id('Floor two'), other_concert_id: id('Floor one') }]);
+  });
+
+  describe('LLM judge', () => {
+    // Same Venue, date and time, different Artists: the identity rule can't decide.
+    const floorOne = { id: 'v3', title: 'Floor one', start: '2026-12-13 20:00', artists: ['Third Band'] };
+    const floorTwo = { id: 's3', title: 'Floor two', start: '2026-12-13 20:00', artists: ['Fourth Band'] };
+    const judged = async (judgement: Judgement) => {
+      await loadRegistry(db, withShop);
+      await runPipeline({ db, fetcher: serveSources([floorOne], [floorTwo]), model: llm([], judgement), hostDelayMs: 0 });
+      const rows = await db.selectFrom('concert').select(['id', 'title', 'review_status', 'review_reasons', 'merged_into']).orderBy('title').execute();
+      const pairs = await db.selectFrom('concert_pair').select(['judgement', 'judgement_reason']).execute();
+      return { rows, pairs, id: (title: string) => rows.find((r) => r.title === title)!.id };
+    };
+
+    it('merges a pair it calls the same Concert into the earlier Concert, keeping the other ID', async () => {
+      const { rows, pairs, id } = await judged({ verdict: 'same', reason: 'Fourth Band is the same act under its tour name' });
+
+      expect(rows.map(({ title, review_status, review_reasons, merged_into }) => ({ title, review_status, review_reasons, merged_into }))).toEqual([
+        { title: 'Floor one', review_status: 'accepted', review_reasons: [], merged_into: null },
+        {
+          title: 'Floor two',
+          review_status: 'rejected',
+          review_reasons: ['the same Concert as another one, says the LLM judge: Fourth Band is the same act under its tour name'],
+          merged_into: id('Floor one'),
+        },
+      ]);
+      expect(await db.selectFrom('listing').select('concert_id').execute()).toEqual([{ concert_id: id('Floor one') }, { concert_id: id('Floor one') }]);
+      const artists = await db
+        .selectFrom('concert_artist')
+        .innerJoin('artist', 'artist.id', 'concert_artist.artist_id')
+        .select('artist.name')
+        .where('concert_artist.concert_id', '=', id('Floor one'))
+        .orderBy('artist.name')
+        .execute();
+      expect(artists.map((a) => a.name)).toEqual(['Fourth Band', 'Third Band']);
+      expect(pairs).toEqual([{ judgement: 'same', judgement_reason: 'Fourth Band is the same act under its tour name' }]);
+    });
+
+    it('keeps two Concerts it calls different, and takes them out of review for it', async () => {
+      const { rows, pairs } = await judged({ verdict: 'different', reason: 'two bands, two rooms' });
+
+      expect(rows.map(({ title, review_status, review_reasons, merged_into }) => ({ title, review_status, review_reasons, merged_into }))).toEqual([
+        { title: 'Floor one', review_status: 'accepted', review_reasons: [], merged_into: null },
+        { title: 'Floor two', review_status: 'needs_review', review_reasons: ["single shaky Listing: not the Venue's own Source"], merged_into: null },
+      ]);
+      expect(pairs).toEqual([{ judgement: 'different', judgement_reason: 'two bands, two rooms' }]);
+    });
+
+    it('leaves both Concerts in review with its reason when unsure, and asks only once', async () => {
+      const { rows, pairs } = await judged({ verdict: 'unsure', reason: 'no Artists in common, but the same time' });
+      const unsure = 'maybe the same Concert as another one, the LLM judge is unsure: no Artists in common, but the same time';
+
+      expect(rows.map(({ title, review_status, review_reasons }) => ({ title, review_status, review_reasons }))).toEqual([
+        { title: 'Floor one', review_status: 'needs_review', review_reasons: [unsure] },
+        { title: 'Floor two', review_status: 'needs_review', review_reasons: [unsure, "single shaky Listing: not the Venue's own Source"] },
+      ]);
+      expect(pairs).toEqual([{ judgement: 'unsure', judgement_reason: 'no Artists in common, but the same time' }]);
+
+      await aDayPasses();
+      const again = await runPipeline({ db, fetcher: serveSources([floorOne], [floorTwo]), model: llm([], { verdict: 'same', reason: 'asked twice' }), hostDelayMs: 0 });
+      expect(again.llmCostUsd).toBe(0); // nothing new to classify, and the pair isn't judged again
+      expect(await db.selectFrom('concert').select('title').where('merged_into', 'is', null).orderBy('title').execute()).toEqual([
+        { title: 'Floor one' },
+        { title: 'Floor two' },
+      ]);
+    });
   });
 
   it('makes one Concert per night of a series, and one for an all-nighter or a multi-day festival', async () => {
@@ -1339,16 +1405,21 @@ const llmCallCost = 0.0005;
 
 /**
  * AI SDK mock model answering whichever question the call's output schema asks: a page holds `pageListings`,
- * and a Listing is music unless its title names a town event. Each call costs `llmCallCost`, reported as OpenRouter does.
+ * a Listing is music unless its title names a town event, and the same-Concert judge answers `judgement`, or fails
+ * without one. Each call costs `llmCallCost`, reported as OpenRouter does.
  */
-function llm(pageListings: unknown[] = []) {
+type Judgement = { verdict: 'same' | 'different' | 'unsure'; reason: string };
+function llm(pageListings: unknown[] = [], judgement?: Judgement) {
   return new MockLanguageModelV4({
     doGenerate: async ({ prompt, responseFormat }) => {
-      const asksForListings = JSON.stringify(responseFormat).includes('"listings"');
+      const schema = JSON.stringify(responseFormat);
       const question = prompt.findLast((m) => m.role === 'user')!.content.find((p) => p.type === 'text')!;
-      const answer = asksForListings
+      if (schema.includes('"verdict"') && !judgement) throw new Error('no judgement in this test');
+      const answer = schema.includes('"listings"')
         ? { listings: pageListings }
-        : { verdicts: (JSON.parse(question.text) as { n: number; title: string }[]).map((l) => ({ n: l.n, isMusic: !/Stadtführung|Flohmarkt/.test(l.title) })) };
+        : schema.includes('"verdict"')
+          ? judgement
+          : { verdicts: (JSON.parse(question.text) as { n: number; title: string }[]).map((l) => ({ n: l.n, isMusic: !/Stadtführung|Flohmarkt/.test(l.title) })) };
       return {
         content: [{ type: 'text', text: JSON.stringify(answer) }],
         finishReason: { unified: 'stop', raw: 'stop' },

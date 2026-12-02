@@ -48,7 +48,7 @@ const commands = {
     await extractFetches({ db, model });
     await classifyListings({ db, model });
   },
-  dedupe: (db) => dedupeListings({ db }),
+  dedupe: (db) => dedupeListings({ db, model }),
   // `reextract --source <slug>` and/or `--failed`: re-reads stored Fetches after a reader or config fix, then dedupes.
   reextract: async (db, args) => {
     const { values } = parseArgs({ args, options: { source: { type: 'string' }, failed: { type: 'boolean' } } });
