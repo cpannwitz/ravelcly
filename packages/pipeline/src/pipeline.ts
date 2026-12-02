@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import * as cheerio from 'cheerio';
 import { sql } from 'kysely';
 import type { LanguageModel } from 'ai';
 import {
@@ -129,7 +130,7 @@ export async function fetchSources(
   const client = politeClient(fetcher, hostDelayMs);
   let query = db
     .selectFrom('source')
-    .select(['id', 'slug', 'url'])
+    .select(['id', 'slug', 'url', 'config'])
     .where('active', '=', true)
     .where('format', '!=', 'newsletter')
     // At most once per calendar day (UTC), so a daily cron that fires a little early or late still fetches.
@@ -145,74 +146,114 @@ export async function fetchSources(
   for (const source of await query.execute()) {
     // Every attempt counts, whatever its outcome.
     await db.updateTable('source').set({ last_fetched_at: sql<Date>`now()` }).where('id', '=', source.id).execute();
-    const base = { source_id: source.id, url: source.url };
-    const fail = async (error: string) => {
-      outcomes.push({ source: source.slug, outcome: 'failed', error });
-      await db.insertInto('fetch').values({ ...base, error }).execute();
-    };
-    // After an opt-out we may neither keep this Source's Fetches nor fetch it again
-    // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder un-retires it.
-    const block = async (reason: string) => {
-      outcomes.push({ source: source.slug, outcome: 'blocked', error: reason });
-      await db.transaction().execute(async (tx) => {
-        await retireSource({ db: tx }, source.slug);
-        await tx.insertInto('fetch').values({ ...base, error: `blocked: ${reason}` }).execute();
-      });
-    };
-
-    let res: Response, body: string, latest: { headers: unknown; content_hash: string | null } | undefined;
-    try {
-      // Conditional request against the latest stored Fetch; unchanged content is neither stored nor re-extracted.
-      // Retention keeps this Fetch (deleteExpiredFetches).
-      latest = await db
-        .selectFrom('fetch')
-        .select(['headers', 'content_hash'])
-        .where('source_id', '=', source.id)
-        .where('error', 'is', null)
-        .orderBy('fetched_at', 'desc')
-        .executeTakeFirst();
-      const validators = (latest?.headers ?? {}) as Record<string, string>;
-      const page = await client.page(source.url, {
-        ...(validators.etag && { 'if-none-match': validators.etag }),
-        ...(validators['last-modified'] && { 'if-modified-since': validators['last-modified'] }),
-      });
-      if ('reserved' in page) {
-        await block(page.reserved);
-        continue;
+    const pages = [await fetchPage(db, client, source, source.url)];
+    // A Source whose Concerts sit on linked pages (issue #31) names the links to follow in its config.
+    // shortcut: a Concert taken off the programme page is never refetched, so it isn't marked unconfirmed (refreshConcert compares a page only with its own later Fetches); record each run's followed links if dropped Concerts go unnoticed.
+    const follow = (source.config as { follow?: string } | null)?.follow;
+    if (follow && pages[0]!.body !== undefined) {
+      // An opt-out on any page retires the whole Source (docs/legal/tdm-text-and-data-mining.md), so `blocked` stops here.
+      const links = followedLinks(pages[0]!.body, follow, source.url);
+      if (!links.length) pages.push({ outcome: 'failed', error: `follow selector ${follow} matched no links` });
+      for (const link of links) {
+        const page = await fetchPage(db, client, source, link);
+        pages.push(page.error ? { ...page, error: `${link}: ${page.error}` } : page);
+        if (page.outcome === 'blocked') break;
       }
-      res = page.res;
-      body = await decodeBody(res);
-    } catch (e) {
-      await fail(e instanceof Error ? e.message : String(e));
-      continue;
     }
-
-    const reservedHere = responseOptOut(res, body);
-    if (reservedHere) {
-      await block(reservedHere);
-      continue;
-    }
-    const contentHash = createHash('sha256').update(body).digest('hex');
-    if (res.status === 304 || (res.ok && contentHash === latest?.content_hash)) {
-      outcomes.push({ source: source.slug, outcome: 'unchanged' });
-      continue;
-    }
-    // A non-2xx response is stored too: its body helps debugging.
-    await db
-      .insertInto('fetch')
-      .values({
-        ...base,
-        status: res.status,
-        headers: Object.fromEntries(res.headers),
-        content_type: res.headers.get('content-type'),
-        body,
-        content_hash: contentHash,
-        error: res.ok ? null : `HTTP ${res.status}`,
-      })
-      .execute();
-    outcomes.push(res.ok ? { source: source.slug, outcome: 'stored' } : { source: source.slug, outcome: 'failed', error: `HTTP ${res.status}` });
+    // The Source's outcome is its worst page's, with every such page's error.
+    const outcome = (['blocked', 'failed', 'stored', 'unchanged'] as const).find((o) => pages.some((p) => p.outcome === o))!;
+    const error = pages.flatMap((p) => (p.outcome === outcome && p.error ? [p.error] : [])).join('; ');
+    outcomes.push(error ? { source: source.slug, outcome, error } : { source: source.slug, outcome });
   }
   return outcomes;
+}
+
+// Founder's call (issue #31): the once-a-day limit counts the Source, so this many followed pages ride along with it.
+const MAX_FOLLOWED_PAGES = 100;
+const site = (u: URL) => u.hostname.replace(/^www\./, '');
+
+/** The links a programme page's `follow` selector matches on its own site (www. or not), each once. */
+function followedLinks(body: string, follow: string, base: string): string[] {
+  const $ = cheerio.load(body);
+  const urls = $(follow)
+    .toArray()
+    .map((el) => URL.parse($(el).attr('href') ?? '', base))
+    // Other sites (ticket shops, socials) are other Sources with their own terms.
+    .filter((u) => u && site(u) === site(new URL(base)))
+    .map((u) => {
+      u!.hash = ''; // `#tickets` is the same page
+      return u!.href;
+    });
+  return [...new Set(urls)].slice(0, MAX_FOLLOWED_PAGES);
+}
+
+type PageOutcome = Pick<FetchOutcome, 'outcome' | 'error'> & { body?: string }; // `body`: the page's content, stored or unchanged
+
+/** Fetches one page of a Source politely and stores it as its own Fetch, unless unchanged. Failures are stored with their error. */
+async function fetchPage(
+  db: Db,
+  client: ReturnType<typeof politeClient>,
+  source: { id: string; slug: string },
+  url: string,
+): Promise<PageOutcome> {
+  const base = { source_id: source.id, url };
+  const fail = async (error: string): Promise<PageOutcome> => {
+    await db.insertInto('fetch').values({ ...base, error }).execute();
+    return { outcome: 'failed', error };
+  };
+  // After an opt-out we may neither keep this Source's Fetches nor fetch it again
+  // (docs/legal/tdm-text-and-data-mining.md), so the Source is retired until the founder un-retires it.
+  const block = async (reason: string): Promise<PageOutcome> => {
+    await db.transaction().execute(async (tx) => {
+      await retireSource({ db: tx }, source.slug);
+      await tx.insertInto('fetch').values({ ...base, error: `blocked: ${reason}` }).execute();
+    });
+    return { outcome: 'blocked', error: reason };
+  };
+
+  let res: Response, body: string, latest: { headers: unknown; content_hash: string | null; body: string | null } | undefined;
+  try {
+    // Conditional request against this page's latest stored Fetch; unchanged content is neither stored nor re-extracted.
+    // Retention keeps this Fetch (deleteExpiredFetches).
+    latest = await db
+      .selectFrom('fetch')
+      .select(['headers', 'content_hash', 'body'])
+      .where('source_id', '=', source.id)
+      .where('url', '=', url)
+      .where('error', 'is', null)
+      .orderBy('fetched_at', 'desc')
+      .executeTakeFirst();
+    const validators = (latest?.headers ?? {}) as Record<string, string>;
+    const page = await client.page(url, {
+      ...(validators.etag && { 'if-none-match': validators.etag }),
+      ...(validators['last-modified'] && { 'if-modified-since': validators['last-modified'] }),
+    });
+    if ('reserved' in page) return await block(page.reserved);
+    res = page.res;
+    body = await decodeBody(res);
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : String(e));
+  }
+
+  const reservedHere = responseOptOut(res, body);
+  if (reservedHere) return block(reservedHere);
+  const contentHash = createHash('sha256').update(body).digest('hex');
+  if (res.status === 304) return { outcome: 'unchanged', body: latest?.body ?? undefined };
+  if (res.ok && contentHash === latest?.content_hash) return { outcome: 'unchanged', body };
+  // A non-2xx response is stored too: its body helps debugging.
+  await db
+    .insertInto('fetch')
+    .values({
+      ...base,
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      content_type: res.headers.get('content-type'),
+      body,
+      content_hash: contentHash,
+      error: res.ok ? null : `HTTP ${res.status}`,
+    })
+    .execute();
+  return res.ok ? { outcome: 'stored', body } : { outcome: 'failed', error: `HTTP ${res.status}` };
 }
 
 const fetchesToRead = (db: Db) =>
@@ -431,7 +472,7 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
       'venue.is_unlisted as unlistedVenue',
       'listing.ticket_offers as ticketOffers',
       'listing.artists',
-      // The Source's latest readable Fetch is newer, lacks this Listing's key, and was made before the Concert started
+      // The latest readable Fetch of the same page is newer, lacks this Listing's key, and was made before the Concert started
       // (its day, if all-day): feeds often take tonight's show down once it starts. An empty Fetch, or one with a Listing
       // that failed without a key, says nothing about single Concerts.
       sql<boolean>`coalesce((
@@ -440,7 +481,7 @@ async function refreshConcert(db: Db, concertId: string): Promise<void> {
                    ELSE later.fetched_at < concert.start_at END
           AND NOT EXISTS (SELECT FROM listing same WHERE same.fetch_id = later.id AND same.source_key = listing.source_key)
         FROM "fetch" later
-        WHERE later.source_id = "fetch".source_id
+        WHERE later.source_id = "fetch".source_id AND later.url = "fetch".url
           AND EXISTS (SELECT FROM listing l WHERE l.fetch_id = later.id AND l.extraction_status <> 'failed')
           AND NOT EXISTS (SELECT FROM listing l WHERE l.fetch_id = later.id AND l.source_key IS NULL)
         ORDER BY later.fetched_at DESC LIMIT 1

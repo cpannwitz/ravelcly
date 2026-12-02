@@ -632,6 +632,95 @@ describe('pipeline run', () => {
   });
 });
 
+describe('followed pages', () => {
+  // Like Chemiefabrik: a programme page linking per-Concert pages that carry the JSON-LD.
+  const home = 'https://linking-venue.test/';
+  const gig = (n: number, title: string) =>
+    `<script type="application/ld+json">{"@type":"MusicEvent","url":"https://linking-venue.test/gigs/${n}/","name":"${title}","startDate":"2099-12-1${n}T20:00"}</script>`;
+  const homepage = `<a class="gig" href="/gigs/1/">One</a> <a class="gig" href="gigs/2/#tickets">Two</a>
+    <a class="gig" href="/gigs/1/">One again</a> <a class="gig" href="https://tickets.test/gigs/3/">Elsewhere</a> <a href="/about/">About</a>`;
+  const routes: Record<string, Route> = {
+    [home]: () => new Response(homepage, { headers: { 'content-type': 'text/html' } }),
+    [`${home}gigs/1/`]: () => new Response(gig(1, 'First Gig'), { headers: { 'content-type': 'text/html' } }),
+    [`${home}gigs/2/`]: () => new Response(gig(2, 'Second Gig'), { headers: { 'content-type': 'text/html' } }),
+  };
+  const linking: Registry = {
+    cities: [
+      {
+        ...registry.cities[0]!,
+        venues: [
+          {
+            slug: 'linking-venue',
+            name: 'Linking Venue',
+            sources: [{ slug: 'linking-venue-json-ld', format: 'json_ld', url: home, sourceRank: 'venue', language: 'de', licenceClass: 'open', config: { follow: 'a.gig' } }],
+          },
+        ],
+      },
+    ],
+  };
+
+  it("turns a programme page's linked Concert pages into Concerts, each page its own Fetch", async () => {
+    await loadRegistry(db, linking);
+    const server = serve(routes);
+    const summary = await run(server.fetcher);
+
+    expect(summary.sources).toEqual({ stored: 1, unchanged: 0, failed: 0, blocked: 0 });
+    // Same-site links only, each once: never the ticket shop, never an unselected link.
+    expect(server.requests.map((r) => r.url).filter((u) => !u.endsWith('.txt') && !u.endsWith('.json'))).toEqual([home, `${home}gigs/1/`, `${home}gigs/2/`]);
+    expect((await db.selectFrom('fetch').select('url').orderBy('fetched_at').execute()).map((f) => f.url)).toEqual([home, `${home}gigs/1/`, `${home}gigs/2/`]);
+    // One Concert page lacking the other's Concert doesn't make that Concert look dropped.
+    expect(await db.selectFrom('concert').select(['title', 'lifecycle_status']).orderBy('local_date').execute()).toEqual([
+      { title: 'First Gig', lifecycle_status: 'scheduled' },
+      { title: 'Second Gig', lifecycle_status: 'scheduled' },
+    ]);
+  });
+
+  it('sends each page its own conditional request, and follows the links of an unchanged programme page', async () => {
+    await loadRegistry(db, linking);
+    const conditional = (route: Route, etag: string): Route => (init) => {
+      if ((init.headers as Record<string, string>)['if-none-match'] === etag) return new Response(null, { status: 304 });
+      const res = route(init);
+      res.headers.set('etag', etag);
+      return res;
+    };
+    const server = serve(Object.fromEntries(Object.entries(routes).map(([url, route]) => [url, conditional(route, `"${url}"`)])));
+    await run(server.fetcher);
+    await aDayPasses();
+    const summary = await run(server.fetcher);
+
+    expect(summary.sources).toEqual({ stored: 0, unchanged: 1, failed: 0, blocked: 0 });
+    expect(server.requests.slice(-3).map((r) => [r.url, r.headers['if-none-match']])).toEqual([
+      [home, `"${home}"`],
+      [`${home}gigs/1/`, `"${home}gigs/1/"`],
+      [`${home}gigs/2/`, `"${home}gigs/2/"`],
+    ]);
+    expect(await db.selectFrom('fetch').select('id').execute()).toHaveLength(3);
+  });
+
+  it('reports a programme page whose follow selector matches no links, and a followed page that failed', async () => {
+    await loadRegistry(db, linking);
+    const summary = await run(serve({ ...routes, [home]: () => new Response('<p>redesigned</p>') }).fetcher);
+    expect(summary.failures).toEqual([{ source: 'linking-venue-json-ld', outcome: 'failed', error: 'follow selector a.gig matched no links' }]);
+
+    await aDayPasses();
+    const broken = await run(serve({ ...routes, [`${home}gigs/2/`]: () => new Response('oops', { status: 500 }) }).fetcher);
+    expect(broken.failures).toEqual([{ source: 'linking-venue-json-ld', outcome: 'failed', error: `${home}gigs/2/: HTTP 500` }]);
+    expect(await db.selectFrom('concert').select('title').execute()).toEqual([{ title: 'First Gig' }]);
+  });
+
+  it("keeps a followed page's newest Fetch past 90 days while its Concert is upcoming", async () => {
+    await loadRegistry(db, linking);
+    const past = { ...routes, [`${home}gigs/2/`]: () => new Response(gig(2, 'Old Gig').replace('2099', '2020')) };
+    await run(serve(past).fetcher);
+    await db.updateTable('fetch').set({ fetched_at: sql<Date>`fetched_at - interval '91 days'` }).execute();
+    await aDayPasses();
+    await run(serve(past).fetcher); // nothing changed, so nothing new is stored
+
+    // Both pages still to be fetched keep their validators; the page of the Concert that's over expires.
+    expect((await db.selectFrom('fetch').select('url').orderBy('fetched_at').execute()).map((f) => f.url)).toEqual([home, `${home}gigs/1/`]);
+  });
+});
+
 describe('re-extraction', () => {
   const apiUrl = 'https://api-venue.test/feed';
   const apiRegistry = (config: Record<string, unknown>): Registry => ({

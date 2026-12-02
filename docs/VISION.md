@@ -73,7 +73,7 @@ Deferred: Ticketmaster, JamBase, the city calendar (needs permission), the touri
 
 **Language**: Source text is stored as written (mostly German), not translated. Code, schema and docs are in English.
 
-**Politeness**: at most one request every few seconds per site, at most one fetch per Source per day, robots.txt respected, skip unchanged content, and an honest User-Agent with a project contact address. The contact is https://stagepoi.com once it serves a page; until then, the GitHub repo URL.
+**Politeness**: at most one request every few seconds per site, at most one fetch per Source per day (a Source that follows its programme page's links to per-Concert pages fetches up to 100 of them in that one daily fetch), robots.txt respected, skip unchanged content, and an honest User-Agent with a project contact address. The contact is https://stagepoi.com once it serves a page; until then, the GitHub repo URL.
 
 **Mail**: the domain stagepoi.com is registered at Cloudflare, so its DNS is there too. Newsletters are subscribed as `newsletters+<venue>@stagepoi.com`; the Venue registry records the address used for each one. Cloudflare Email Routing passes every email to an Email Worker, which stores it unparsed in R2. The pipeline reads those files, and each email becomes one Fetch. There is no mailbox and no IMAP. Receiving stays within the free tiers (`docs/research/mail-providers.md`).
 
