@@ -492,21 +492,33 @@ export async function dedupeListings({ db, model }: Pick<PipelineDeps, 'db' | 'm
       for (const id of [concertId, ...unclear]) await refreshConcert(tx, id);
     });
   }
-  const judged = model ? await judgePairs(db, model) : [];
+  const judgedConcerts = model ? await judgePairs(db, model) : [];
   // A Concert dropped from a fresh Fetch gains no Listing, so every Concert that isn't over is looked at again.
   // shortcut: refreshes all upcoming Concerts each run; restrict to the Sources fetched this run once that gets slow.
   const upcoming = await db.selectFrom('concert').select('id').where(sql<boolean>`local_date >= (now() AT TIME ZONE time_zone)::date`).execute();
-  for (const id of new Set([...moved, ...judged, ...upcoming.map((c) => c.id)])) await refreshConcert(db, id);
+  for (const id of new Set([...moved, ...judgedConcerts, ...upcoming.map((c) => c.id)])) await refreshConcert(db, id);
 }
 
 /**
  * Asks the LLM judge about each pair the identity rule left undecided. "same" merges the later Concert into the
  * earlier one; "different" clears the pair; "unsure" leaves both Concerts in review with the judge's reason.
- * A pair is judged once. One with a Listing outside the LLM gate, or whose call fails, waits for a later run.
- * Returns the Concerts judged.
+ * A pair the founder has decided on either Concert of is left to them. Returns the Concerts judged.
+ * shortcut: a pair is judged once, so "unsure" stays for review even when later Listings would settle it; re-ask on new Listings if review fills up with them.
+ * shortcut: a pair with a Listing outside the LLM gate, or whose call fails, is retried every run and reads "waiting for the LLM judge"; cap retries if that costs.
  */
 async function judgePairs(db: Db, model: Model): Promise<string[]> {
-  const pairs = await db.selectFrom('concert_pair').select(['concert_id', 'other_concert_id']).where('judgement', 'is', null).execute();
+  const pairs = await db
+    .selectFrom('concert_pair')
+    .innerJoin('concert as a', 'a.id', 'concert_pair.concert_id')
+    .innerJoin('concert as b', 'b.id', 'concert_pair.other_concert_id')
+    .select(['concert_pair.concert_id', 'concert_pair.other_concert_id'])
+    .where('concert_pair.judgement', 'is', null)
+    .where('a.merged_into', 'is', null)
+    .where('b.merged_into', 'is', null)
+    .where('a.review_decision', 'is', null)
+    .where('b.review_decision', 'is', null)
+    .orderBy(['concert_pair.concert_id', 'concert_pair.other_concert_id'])
+    .execute();
   const judged: string[] = [];
   for (const { concert_id, other_concert_id } of pairs) {
     // A Concert merged earlier in this loop has no Listings left, so its pairs are skipped.
@@ -516,7 +528,7 @@ async function judgePairs(db: Db, model: Model): Promise<string[]> {
     try {
       judgement = await judgeSameConcert(model, a, b);
     } catch {
-      continue; // still waiting for the judge, as its review reason says
+      continue;
     }
     await db.transaction().execute(async (tx) => {
       await tx
@@ -542,8 +554,29 @@ async function judgePairs(db: Db, model: Model): Promise<string[]> {
         .set({ merged_into: other_concert_id, auto_review_status: 'rejected', review_reasons: [`the same Concert as another one, says the LLM judge: ${judgement.reason}`] })
         .where('id', '=', concert_id)
         .execute();
+      // Pointers to it now point at the Concert that holds its Listings, so a stable ID is one hop away.
+      await tx.updateTable('concert').set({ merged_into: other_concert_id }).where('merged_into', '=', concert_id).execute();
+      // Its Listing was one Concert, so its other look-alikes are different ones.
+      await tx
+        .updateTable('concert_pair')
+        .set({ judgement: 'different', judgement_reason: 'its look-alike was judged the same Concert' })
+        .where('concert_id', '=', concert_id)
+        .where('other_concert_id', '!=', other_concert_id)
+        .where((eb) => eb.or([eb('judgement', 'is', null), eb('judgement', '=', 'unsure')]))
+        .execute();
+      // A later Listing's look-alike it was is now the Concert it merged into, asked about on the next run.
+      // shortcut: the merged pair isn't checked against the identity rule again; re-run matchConcert if odd pairs show up.
+      await tx
+        .insertInto('concert_pair')
+        .columns(['concert_id', 'other_concert_id'])
+        .expression((eb) =>
+          eb.selectFrom('concert_pair').select(['concert_id', sql<string>`${other_concert_id}::uuid`.as('other_concert_id')]).where('other_concert_id', '=', concert_id).where('concert_id', '!=', other_concert_id),
+        )
+        .onConflict((oc) => oc.doNothing())
+        .execute();
     });
-    judged.push(concert_id, other_concert_id);
+    const others = await db.selectFrom('concert_pair').select('other_concert_id').where('concert_id', '=', concert_id).execute();
+    judged.push(concert_id, other_concert_id, ...others.map((p) => p.other_concert_id));
   }
   return judged;
 }

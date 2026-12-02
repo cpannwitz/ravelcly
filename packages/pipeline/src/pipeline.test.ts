@@ -6,6 +6,7 @@ import { testDatabaseUrl } from '@stagepoi/db/test-global-setup';
 import { loadRegistry, type Registry } from './registry.ts';
 import { dedupeListings, fetchSources, reextractFetches, runPipeline, type Fetcher } from './pipeline.ts';
 import { pinnedFetches, retireSource } from './retention.ts';
+import type { ConcertToJudge, Judgement } from './llm.ts';
 
 const db = createDb(testDatabaseUrl);
 afterAll(() => db.destroy());
@@ -1002,6 +1003,62 @@ describe('dedupe across Sources', () => {
         { title: 'Floor two' },
       ]);
     });
+
+    it('asks only about pairs the identity rule cannot decide', async () => {
+      await loadRegistry(db, withShop);
+      const clear = { title: 'The Testers', start: '2026-12-12 20:00', artists: ['The Testers'] };
+      const summary = await runPipeline({
+        db,
+        fetcher: serveSources([floorOne, { id: 'v1', ...clear }], [floorTwo, { id: 's1', ...clear }]),
+        model: llm([], { verdict: 'different', reason: 'two rooms' }),
+        hostDelayMs: 0,
+      });
+
+      expect(summary.llmCostUsd).toBeCloseTo(3 * llmCallCost); // one classification per Source, one judgement
+    });
+
+    it('settles the other look-alikes of a Concert it merges: its Listing was one Concert, not several', async () => {
+      await loadRegistry(db, withShop);
+      const floorThree = { id: 'v4', title: 'Floor three', start: '2026-12-13 20:00', artists: ['Fifth Band'] };
+      // Floor two is Floor one under another name, and could be anything next to Floor three.
+      const judge = ({ a, b }: { a: ConcertToJudge['listings']; b: ConcertToJudge['listings'] }) =>
+        [...a, ...b].some((l) => l.artists.includes('Third Band'))
+          ? ({ verdict: 'same', reason: 'renamed' }) as const
+          : ({ verdict: 'unsure', reason: 'no idea' }) as const;
+      await runPipeline({ db, fetcher: serveSources([floorOne, floorThree], [floorTwo]), model: llm([], judge), hostDelayMs: 0 });
+
+      const rows = await db.selectFrom('concert').select(['title', 'review_status', 'merged_into']).orderBy('title').execute();
+      expect(rows.map(({ title, review_status, merged_into }) => ({ title, review_status, merged: !!merged_into }))).toEqual([
+        { title: 'Floor one', review_status: 'accepted', merged: false },
+        { title: 'Floor three', review_status: 'accepted', merged: false },
+        { title: 'Floor two', review_status: 'rejected', merged: true },
+      ]);
+      const pairs = await db
+        .selectFrom('concert_pair')
+        .innerJoin('concert', 'concert.id', 'concert_pair.other_concert_id')
+        .select(['concert.title', 'concert_pair.judgement'])
+        .orderBy('concert.title')
+        .execute();
+      expect(pairs).toEqual([
+        { title: 'Floor one', judgement: 'same' },
+        { title: 'Floor three', judgement: 'different' },
+      ]);
+    });
+
+    it("leaves a pair alone once the founder has decided on one of its Concerts", async () => {
+      await loadRegistry(db, withShop);
+      await run(serveSources([floorOne], [floorTwo])); // the judge is down
+      await db.updateTable('concert').set({ review_decision: 'accepted' }).where('title', '=', 'Floor two').execute();
+
+      await aDayPasses();
+      const summary = await runPipeline({ db, fetcher: serveSources([floorOne], [floorTwo]), model: llm([], { verdict: 'same', reason: 'renamed' }), hostDelayMs: 0 });
+
+      expect(summary.llmCostUsd).toBe(0);
+      expect(await db.selectFrom('concert').select('title').where('merged_into', 'is', null).orderBy('title').execute()).toEqual([
+        { title: 'Floor one' },
+        { title: 'Floor two' },
+      ]);
+    });
   });
 
   it('makes one Concert per night of a series, and one for an all-nighter or a multi-day festival', async () => {
@@ -1405,11 +1462,10 @@ const llmCallCost = 0.0005;
 
 /**
  * AI SDK mock model answering whichever question the call's output schema asks: a page holds `pageListings`,
- * a Listing is music unless its title names a town event, and the same-Concert judge answers `judgement`, or fails
- * without one. Each call costs `llmCallCost`, reported as OpenRouter does.
+ * a Listing is music unless its title names a town event, and the same-Concert judge answers `judgement` (given the
+ * pair it is asked about), or fails without one. Each call costs `llmCallCost`, reported as OpenRouter does.
  */
-type Judgement = { verdict: 'same' | 'different' | 'unsure'; reason: string };
-function llm(pageListings: unknown[] = [], judgement?: Judgement) {
+function llm(pageListings: unknown[] = [], judgement?: Judgement | ((pair: { a: ConcertToJudge['listings']; b: ConcertToJudge['listings'] }) => Judgement)) {
   return new MockLanguageModelV4({
     doGenerate: async ({ prompt, responseFormat }) => {
       const schema = JSON.stringify(responseFormat);
@@ -1418,7 +1474,7 @@ function llm(pageListings: unknown[] = [], judgement?: Judgement) {
       const answer = schema.includes('"listings"')
         ? { listings: pageListings }
         : schema.includes('"verdict"')
-          ? judgement
+          ? typeof judgement === 'function' ? judgement(JSON.parse(question.text)) : judgement
           : { verdicts: (JSON.parse(question.text) as { n: number; title: string }[]).map((l) => ({ n: l.n, isMusic: !/Stadtführung|Flohmarkt/.test(l.title) })) };
       return {
         content: [{ type: 'text', text: JSON.stringify(answer) }],
