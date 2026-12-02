@@ -10,6 +10,7 @@
     "db:codegen": "pnpm --filter @stagepoi/db codegen",
     "seed": "pnpm --filter @stagepoi/pipeline cli seed",
     "run": "pnpm --filter @stagepoi/pipeline cli run",
+    "evals": "pnpm --filter @stagepoi/evals cli",
     "typecheck": "tsc",
     "test": "vitest run"
   },

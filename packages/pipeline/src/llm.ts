@@ -10,14 +10,14 @@ export type Model = Exclude<LanguageModel, string>;
 export const MODEL_ID = 'openai/gpt-oss-20b';
 
 /**
- * The pipeline's model through OpenRouter, or undefined without an API key. ZDR is enforced twice
+ * The pipeline's model (or another, for evals) through OpenRouter, or undefined without an API key. ZDR is enforced twice
  * (docs/legal/openrouter.md): account-wide "ZDR only", and `zdr: true` here, which fails a call rather than
  * route it to an endpoint that keeps data.
  */
-export function openRouterModel(): Model | undefined {
+export function openRouterModel(modelId = MODEL_ID): Model | undefined {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return undefined;
-  return createOpenRouter({ apiKey }).chat(MODEL_ID, { provider: { zdr: true }, usage: { include: true } });
+  return createOpenRouter({ apiKey }).chat(modelId, { provider: { zdr: true }, usage: { include: true } });
 }
 
 /** The model, adding up what each call cost as OpenRouter reports it. */
