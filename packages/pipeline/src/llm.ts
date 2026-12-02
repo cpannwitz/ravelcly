@@ -74,3 +74,30 @@ export async function classifyMusic(model: Model, listings: ListingToClassify[])
     return verdict;
   });
 }
+
+/** What the judge sees of a Concert: each Source's Listing of it, with the start in the Venue's local time. */
+export interface ConcertToJudge {
+  listings: { title: string; start?: string; artists: string[]; description?: string }[];
+}
+
+const Judgement = z.object({
+  verdict: z.enum(['same', 'different', 'unsure']),
+  reason: z.string().describe('one short sentence'),
+});
+export type Judgement = z.infer<typeof Judgement>;
+
+/** Judges whether two Concerts at one Venue on one date, which the identity rule couldn't tell apart, are the same Concert. */
+export async function judgeSameConcert(model: Model, a: ConcertToJudge, b: ConcertToJudge): Promise<Judgement> {
+  const cut = (c: ConcertToJudge) => c.listings.map((l) => ({ ...l, description: l.description?.slice(0, MAX_DESCRIPTION_CHARS) }));
+  const { output } = await generateText({
+    model,
+    output: Output.object({ schema: Judgement }),
+    system:
+      'You get two events listed at the same venue on the same date, each as one or more listings from different websites. ' +
+      'Decide whether both describe the same performance. Ticket shops often rename events, or bill only the headliner or a ' +
+      'tour name. Two shows at one venue on one day, such as an early and a late show or two rooms, are different. ' +
+      'Answer unsure when the listings do not let you tell.',
+    prompt: JSON.stringify({ a: cut(a), b: cut(b) }),
+  });
+  return output;
+}

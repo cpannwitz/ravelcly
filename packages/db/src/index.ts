@@ -11,6 +11,7 @@ import * as m0006 from './migrations/0006_source_retired.ts';
 import * as m0007 from './migrations/0007_special_cases.ts';
 import * as m0008 from './migrations/0008_review.ts';
 import * as m0009 from './migrations/0009_llm_extractor.ts';
+import * as m0010 from './migrations/0010_llm_judge.ts';
 
 export type { DB } from './schema.ts';
 export type Db = Kysely<DB>;
@@ -27,7 +28,7 @@ export function createDb(connectionString: string): Db {
 export async function migrateToLatest(db: Kysely<any>): Promise<void> {
   const migrator = new Migrator({
     db,
-    provider: { getMigrations: async () => ({ '0001_initial': m0001, '0002_politeness': m0002, '0003_listing_facts': m0003, '0004_reader_config': m0004, '0005_dedupe': m0005, '0006_source_retired': m0006, '0007_special_cases': m0007, '0008_review': m0008, '0009_llm_extractor': m0009 }) },
+    provider: { getMigrations: async () => ({ '0001_initial': m0001, '0002_politeness': m0002, '0003_listing_facts': m0003, '0004_reader_config': m0004, '0005_dedupe': m0005, '0006_source_retired': m0006, '0007_special_cases': m0007, '0008_review': m0008, '0009_llm_extractor': m0009, '0010_llm_judge': m0010 }) },
   });
   const { error } = await migrator.migrateToLatest();
   if (error) throw error;

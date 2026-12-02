@@ -152,7 +152,11 @@ export interface ConcertListing {
  * A Concert's facts from its Listings, one per Source: all from the highest-ranked Listing, so they carry one Source
  * and licence class (ADR 0005); every Ticket Offer (the highest-ranked version of each URL); and a Review Status with its reasons.
  */
-export function resolveConcert(listings: ConcertListing[], { unclearMatch, unlistedVenue }: { unclearMatch: boolean; unlistedVenue: boolean }) {
+export function resolveConcert(
+  listings: ConcertListing[],
+  // unclearMatch: a look-alike the identity rule couldn't tell apart, with the LLM judge's reason once it was unsure
+  { unclearMatch, unlistedVenue }: { unclearMatch: false | { judgeReason: string | null }; unlistedVenue: boolean },
+) {
   const ranked = listings.toSorted(
     (a, b) => sourceRanks.indexOf(a.sourceRank) - sourceRanks.indexOf(b.sourceRank) || b.fetchedAt.getTime() - a.fetchedAt.getTime(),
   );
@@ -169,7 +173,10 @@ export function resolveConcert(listings: ConcertListing[], { unclearMatch, unlis
   const isOpenStage = ranked.some((l) => openStage.test(l.title));
   if (isOpenStage) reasons.push('Open Stage');
   if (unlistedVenue) reasons.push('at the Unlisted Venue');
-  if (unclearMatch) reasons.push('maybe the same Concert as another one, waiting for the LLM judge');
+  if (unclearMatch) {
+    const { judgeReason } = unclearMatch;
+    reasons.push(`maybe the same Concert as another one, ${judgeReason === null ? 'waiting for the LLM judge' : `the LLM judge is unsure: ${judgeReason}`}`);
+  }
   if (listings.length === 1) {
     const shaky = [
       top.extractionStatus === 'partial' && 'partially extracted',
