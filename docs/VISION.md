@@ -88,7 +88,7 @@ Deferred: Ticketmaster, JamBase, the city calendar (needs permission), the touri
 ## Stack
 
 - **Runtime and repo**: Node 26 LTS, TypeScript, pnpm workspaces monorepo from the start (ADR 0003).
-- **Packages**: `packages/core` (shared domain types, helpers and domain functions, from the start), `packages/db` (Kysely schema, migrations, generated types), `packages/pipeline` (`fetch`, `extract`, `dedupe` and Source readers), `evals/` (runner and labels; fixtures gitignored). Backend, MCP and app packages are added in their phases.
+- **Packages**: `packages/core` (shared domain types, helpers and domain functions, from the start), `packages/db` (Kysely schema, migrations, generated types), `packages/pipeline` (`fetch`, `extract`, `dedupe` and Source readers), `packages/evals` (runner and labels; its Fetches stay pinned in the database). Backend, MCP and app packages are added in their phases.
 - **Global-ready**: Cities with country and IANA time zone, coordinates, international addresses, instants plus time zone, currencies, Source languages (ADR 0004). Only Dresden is ingested now.
 - **Database**: Postgres (Docker locally), Kysely with hand-written migrations (ADR 0001).
 - **Pipeline**: CLI commands (`fetch`, `extract`, `dedupe`) run by cron; pg-boss only if cron stops being enough.

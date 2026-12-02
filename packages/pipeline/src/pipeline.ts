@@ -62,8 +62,9 @@ export interface PipelineDeps {
 const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi, html: readHtml };
 // The LLM gate (issue #12): only content of public web pages and feeds goes to an LLM, an allow-list so a new format
 // stays out until added here. Newsletters are allowed by docs/legal/openrouter.md, but join once their reader does (#19).
-const publicFormats = ['ical', 'rss', 'json_ld', 'json_api', 'html', 'html_llm'];
-const readerFor = (format: string, model?: Model) => (format === 'html_llm' ? model && readLlm(model) : readers[format]);
+export const publicFormats = ['ical', 'rss', 'json_ld', 'json_api', 'html', 'html_llm'];
+/** The reader for a Source format; the LLM extractor only with a model. */
+export const readerFor = (format: string, model?: Model) => (format === 'html_llm' ? model && readLlm(model) : readers[format]);
 
 /** A run's health at a glance (issue #9). */
 export interface RunSummary {

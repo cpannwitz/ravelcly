@@ -41,3 +41,14 @@ PATH=/opt/homebrew/bin:/usr/bin:/bin
 ```
 
 Add it with `crontab -e`. The CLI reads `.env` from the repo root. Output goes to the log. The `|| echo` line runs on a non-zero exit, and cron mails its output when local mail is set up. A Mac must be awake at 06:00, or the run is skipped that day.
+
+## Evals
+
+The eval set measures extraction (per field), is-music classification and same-Concert matching, so readers and models can be compared. It runs by hand, never in CI, and needs `OPENROUTER_API_KEY` and the Langfuse keys.
+
+1. `pnpm evals pin <source slug>...` pins each Source's newest Fetch into the eval set. Pick about 10 Venues of mixed formats, about 100 Listings in all, and at least one Venue with two Sources so there are same-Concert pairs. Pinned Fetches stay in Postgres: retention keeps them, retiring a Source deletes them.
+2. `pnpm evals draft` has a frontier model draft labels for every pinned Fetch without any (`packages/evals/labels/fetches/<fetch id>.json`) and for each pair of Listings at one Venue on one date (`labels/pairs.json`). Drafts get `"reviewed": false`.
+3. Correct the labels against the Source, set `"reviewed": true`, and commit them. Every Listing on the Fetch must be labelled, because extra Listings count against a reader. Labels hold only facts, never Source text (ADR 0005).
+4. `pnpm evals run [--model <openrouter id>] [--llm]` scores a model, with each Source's own reader or, with `--llm`, the LLM extractor on every Fetch. It prints per-field accuracy, is-music accuracy, same-Concert accuracy and cost, and records the run as a Langfuse experiment (traces masked). Pairs are scored on their labelled facts, as dedupe would decide them (the identity rule, then the LLM judge), so extraction errors do not count twice; a judge's "unsure" counts as wrong.
+
+`pnpm --filter @stagepoi/pipeline cli pinned` lists the pinned Fetches for their 6-monthly review.

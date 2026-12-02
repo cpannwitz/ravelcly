@@ -1,0 +1,14 @@
+{
+  "name": "@stagepoi/evals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cli": "node --env-file-if-exists=../../.env src/cli.ts"
+  },
+  "dependencies": {
+    "@langfuse/client": "^6.1.1",
+    "@stagepoi/core": "workspace:*",
+    "@stagepoi/db": "workspace:*",
+    "@stagepoi/pipeline": "workspace:*"
+  }
+}
