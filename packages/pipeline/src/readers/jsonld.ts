@@ -5,6 +5,11 @@ import { list, parseVenueTime, str } from './values.ts';
 type Node = Record<string, any>;
 // "MusicEvent", "schema:MusicEvent" and "https://schema.org/MusicEvent" alike
 const term = (v: unknown) => str(v)?.split(/[/:]/).pop();
+// Some sites HTML-escape JSON-LD strings ("S&auml;chsisch"). A textarea decodes entities without reading "<3" as a tag.
+const plainText = (v: unknown) => {
+  const s = str(v);
+  return s && cheerio.load(`<textarea>${s}</textarea>`)('textarea').text();
+};
 
 const EVENT_TYPES = new Set(['Event', 'MusicEvent']);
 const AVAILABILITY: Record<string, 'available' | 'sold_out'> = {
@@ -52,7 +57,7 @@ export const readJsonLd: Reader = ({ body, timeZone }) => {
     const startTime = parseVenueTime(start, timeZone);
     return {
       sourceKey: shared ? `${own ?? str(e.name) ?? ''}#${start}` : own,
-      title: str(e.name),
+      title: plainText(e.name),
       startAt: startTime.at,
       localDate: startTime.date,
       endAt: parseVenueTime(e.endDate, timeZone).at,
@@ -60,13 +65,15 @@ export const readJsonLd: Reader = ({ body, timeZone }) => {
       doorsAt: parseVenueTime(doors && /^\d{1,2}:/.test(doors) ? `${start?.split(/[T ]/)[0]}T${doors}` : doors, timeZone).at,
       sourceUrl: str(e.url),
       posterUrl: list(e.image).map((i) => str(i) ?? str(i?.url))[0],
-      description: str(e.description),
+      description: plainText(e.description),
       artists: list(e.performer).map((p) => ({
-        name: str(p) ?? str(p?.name),
+        name: plainText(p) ?? plainText(p?.name),
         links: [p?.url, ...list(p?.sameAs)].map(str).filter(Boolean),
       })),
-      ticketOffers: list(e.offers).map((o) => ({
-        seller: str(o?.seller?.name) ?? str(o?.seller),
+      // A Ticket Offer needs a link: an Offer without one (e.g. an Abendkasse price) is skipped rather than made invalid.
+      // shortcut: its price is lost; keep such Offers if Ticket Offers ever allow no link.
+      ticketOffers: list(e.offers).filter((o) => str(o?.url)).map((o) => ({
+        seller: plainText(o?.seller?.name) ?? plainText(o?.seller),
         url: str(o?.url),
         price: price(o?.price),
         currency: str(o?.priceCurrency),
