@@ -157,6 +157,18 @@ Each feed was fetched once with the pipeline's polite client (robots.txt, ai.txt
 
 Strasse E declares ISO-8859-1 and its bytes are valid Latin-1, but the venue's text is already double-encoded UTF-8 (`Â·`, `â€“`), so descriptions show mojibake after correct decoding. Titles seen so far are ASCII. Hole of Fame titles keep their `DD. Monat – ` prefix.
 
+### 3e. Registry picks (checked 2026-12-03, #10)
+
+Each page was fetched once with the pipeline's polite client and read offline with the Source's reader and config. 25 Venues are in `registry/venues.json`. Pages whose dates use month names ("Fr 04. Dez") go to `html_llm`, because the HTML reader reads numeric months only.
+
+Venues left out, with the reason, are listed in `registry/unresolved-venues.md`.
+
+Feeds and pages not used: Zentralwerk's iCal feed is hosted on ics.teamup.com, a platform with no `docs/legal/` file, so the venue's own page is read instead. Wu5's calendar page loads by JavaScript, so its homepage's next dates are read instead. Katy's Garage `/veranstaltungen/feed/` is a comments feed with no items. Beatpol's `/feed/` dates its gig posts by posting date (§3c), so the RSS reader would get the wrong dates. AZ Conni's `/feed/` was not fetched, because its homepage posts are news and its calendar is `/termine/`. GrooveStation keeps its RSS feed and adds its iCal feed (86 events, with end times), so the eval set (#56) has one Venue whose Concerts appear in two Sources.
+
+Added on the founder's list (2026-12-03): Studentenclub Wu5, objekt klein a, Sektor Evolution, Veränderbar (artderkultur.de). Reithalle is part of Strasse E and Club Puschkin was already in. The rest of that list is in `registry/unresolved-venues.md`. Booking Agents are #64.
+
+Newsletter Sources (each Source's `url` holds its `newsletters+<tag>@stagepoi.com` address; the founder subscribes, #61; the newsletter reader is #19): Jazzclub Tonne, Saloppe, Zentralwerk, Festspielhaus Hellerau, and the Dresdner Philharmonie for the Kulturpalast. Club Puschkin's newsletter signup did not work (2026-12-03).
+
 ## 4. Artist identity sources (importing a user's favourites)
 
 | Source | Usable today? | What you get | Terms |
