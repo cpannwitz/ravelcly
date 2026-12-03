@@ -265,6 +265,14 @@
                 },
                 "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.(?<year>\\d{4})(?:\\s*\\|?\\s*(?<hour>\\d{1,2})(?:[:.](?<minute>\\d{2}))?\\s*Uhr)?"
               }
+            },
+            {
+              "slug": "zentralwerk-newsletter",
+              "format": "newsletter",
+              "url": "mailto:newsletters+zentralwerk@stagepoi.com",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
             }
           ]
         },
@@ -315,6 +323,14 @@
                 },
                 "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\."
               }
+            },
+            {
+              "slug": "saloppe-newsletter",
+              "format": "newsletter",
+              "url": "mailto:newsletters+saloppe@stagepoi.com",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
             }
           ]
         },
@@ -396,6 +412,28 @@
               "slug": "hellerau-html-llm",
               "format": "html_llm",
               "url": "https://hellerau.org/programm/spielplan?genre=Musik",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            },
+            {
+              "slug": "hellerau-newsletter",
+              "format": "newsletter",
+              "url": "mailto:newsletters+hellerau@stagepoi.com",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "kulturpalast",
+          "name": "Kulturpalast",
+          "sources": [
+            {
+              "slug": "dresdner-philharmonie-newsletter",
+              "format": "newsletter",
+              "url": "mailto:newsletters+dresdner-philharmonie@stagepoi.com",
               "sourceRank": "venue",
               "language": "de",
               "licenceClass": "open"

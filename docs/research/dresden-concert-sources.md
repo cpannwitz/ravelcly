@@ -161,23 +161,13 @@ Strasse E declares ISO-8859-1 and its bytes are valid Latin-1, but the venue's t
 
 Each page was fetched once with the pipeline's polite client and read offline with the Source's reader and config. 25 Venues are in `registry/venues.json`. Pages whose dates use month names ("Fr 04. Dez") go to `html_llm`, because the HTML reader reads numeric months only.
 
-| Left out | Why |
-|---|---|
-| riesa efau | `/.well-known/tdmrep.json` reserves TDM rights, and it hosts no concerts |
-| Alter Schlachthof, Junge Garde, Kulturpalast, Dresdner Philharmonie | the programme loads from the venue's undocumented `/api/…` (venue-websites.md: ask first, #65); Kulturpalast's homepage shows only 3 dates |
-| Zentralwerk's iCal feed | hosted on ics.teamup.com, a platform with no `docs/legal/` file; the venue's own page is read instead |
-| Societaetstheater | mostly theatre; its concerts page is 183 kB, with the day and month in separate elements |
-| Hanse 3, Skullcrusher | no upcoming events (Skullcrusher lost its clubhouse) |
-| Downtown | DJ disco nights only |
-| Koralle, wasted (formerly Zille), Kukulida | Instagram only (#63) |
-| Wu5 calendar page | loads by JavaScript; the homepage's next dates are read instead |
-| Alte Feuerwache Loschwitz, Projekttheater | few or no upcoming concerts; Feuerwache's list mixes in past events |
+Venues left out, with the reason, are listed in `registry/unresolved-venues.md`.
 
-Feeds not used: Katy's Garage `/veranstaltungen/feed/` is a comments feed with no items. Beatpol's `/feed/` dates its gig posts by posting date (§3c), so the RSS reader would get the wrong dates. AZ Conni's `/feed/` was not fetched, because its homepage posts are news and its calendar is `/termine/`. GrooveStation keeps its RSS feed and adds its iCal feed (86 events, with end times), so the eval set (#56) has one Venue whose Concerts appear in two Sources.
+Feeds and pages not used: Zentralwerk's iCal feed is hosted on ics.teamup.com, a platform with no `docs/legal/` file, so the venue's own page is read instead. Wu5's calendar page loads by JavaScript, so its homepage's next dates are read instead. Katy's Garage `/veranstaltungen/feed/` is a comments feed with no items. Beatpol's `/feed/` dates its gig posts by posting date (§3c), so the RSS reader would get the wrong dates. AZ Conni's `/feed/` was not fetched, because its homepage posts are news and its calendar is `/termine/`. GrooveStation keeps its RSS feed and adds its iCal feed (86 events, with end times), so the eval set (#56) has one Venue whose Concerts appear in two Sources.
 
-Added on the founder's list (2026-12-03): Studentenclub Wu5, objekt klein a, Sektor Evolution, Veränderbar (artderkultur.de). Reithalle is part of Strasse E and Club Puschkin was already in. Not placed yet, because no own website was found: HD – Die Rock & Metalbar ("Heavy Duty", Louisenstraße 28), Esche Tanzlokal, Heartbreak, Café Pawlow, Barnyard Club (Radebeul), Offline Shop (a shop and market series, no concerts found). LOU-1 publishes only on louise.ticket.io, a ticket shop: `ticket-shops.md` treats pulling a shop page as scraping a ticketing platform, and ticket.io has no file yet. Booking Agents are #64.
+Added on the founder's list (2026-12-03): Studentenclub Wu5, objekt klein a, Sektor Evolution, Veränderbar (artderkultur.de). Reithalle is part of Strasse E and Club Puschkin was already in. The rest of that list is in `registry/unresolved-venues.md`. Booking Agents are #64.
 
-Jazzclub Tonne offers a newsletter (`/de/service/newsletter/`). It is registered as `newsletters+jazzclub-tonne@stagepoi.com`, and the founder subscribes that address. The newsletter reader (#19) reads it.
+Newsletter Sources (each Source's `url` holds its `newsletters+<tag>@stagepoi.com` address; the founder subscribes, #61; the newsletter reader is #19): Jazzclub Tonne, Saloppe, Zentralwerk, Festspielhaus Hellerau, and the Dresdner Philharmonie for the Kulturpalast. Club Puschkin's newsletter signup did not work (2026-12-03).
 
 ## 4. Artist identity sources (importing a user's favourites)
 
