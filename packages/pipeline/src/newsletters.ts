@@ -60,46 +60,59 @@ export async function importNewsletters({ db, bucket }: { db: Db; bucket: Newsle
   for (const { key, metadata } of await bucket.list()) {
     const recipient = (metadata.recipient ?? '').toLowerCase();
     const source = sources.find((s) => s.url.toLowerCase() === `mailto:${recipient}`);
-    if (!source) {
-      outcomes.push({ source: recipient || key, outcome: 'failed', error: `no newsletter Source for ${recipient || 'a missing recipient'} (${key})` });
-      continue;
+    try {
+      outcomes.push(
+        source
+          ? { source: source.slug, ...(await importEmail(db, bucket, source, key, metadata)) }
+          : { source: recipient || key, outcome: 'failed', error: `no newsletter Source for ${recipient || 'a missing recipient'} (${key})` },
+      );
+    } catch (e) {
+      // One bad object mustn't hold up the others.
+      outcomes.push({ source: source?.slug ?? key, outcome: 'failed', error: `${key}: ${e instanceof Error ? e.message : String(e)}` });
     }
-    // After an opt-out we may not keep this Source's emails.
-    if (source.retired) {
-      await bucket.delete(key);
-      outcomes.push({ source: source.slug, outcome: 'blocked', error: 'Source retired' });
-      continue;
-    }
-    const sender = address(metadata.from);
-    const checked = ((source.config as { senders?: string[] } | null)?.senders ?? []).map((s) => address(s));
-    if (!checked.includes(sender)) {
-      outcomes.push({
-        source: source.slug,
-        outcome: 'failed',
-        error: `sender ${sender || '(no From)'} not checked yet: check its footer for a TDM reservation, then add it to the Source's senders (${key})`,
-      });
-      continue;
-    }
-
-    // Each email is its own page, so retention keeps it only while it lists an upcoming Concert (deleteExpiredFetches).
-    const url = `mid:${metadata['message-id']?.replace(/^<|>$/g, '') || key}`;
-    // Skipped if imported before: a run that stopped between storing and deleting it.
-    const imported = await db.selectFrom('fetch').select('id').where('source_id', '=', source.id).where('url', '=', url).executeTakeFirst();
-    if (!imported) {
-      await db
-        .insertInto('fetch')
-        .values({
-          source_id: source.id,
-          url,
-          fetched_at: new Date(metadata['arrived-at'] ?? Date.now()),
-          headers: metadata,
-          content_type: 'message/rfc822',
-          body: await bucket.get(key),
-        })
-        .execute();
-    }
-    await bucket.delete(key);
-    outcomes.push({ source: source.slug, outcome: 'stored' });
   }
   return outcomes;
+}
+
+async function importEmail(
+  db: Db,
+  bucket: NewsletterBucket,
+  source: { id: string; config: unknown; retired: boolean },
+  key: string,
+  metadata: Record<string, string>,
+): Promise<Omit<FetchOutcome, 'source'>> {
+  // After an opt-out we may not keep this Source's emails.
+  if (source.retired) {
+    await bucket.delete(key);
+    return { outcome: 'blocked', error: 'Source retired' };
+  }
+  const sender = address(metadata.from);
+  const checked = ((source.config as { senders?: string[] } | null)?.senders ?? []).map((s) => address(s));
+  if (!checked.includes(sender)) {
+    return {
+      outcome: 'failed',
+      error: `sender ${sender || '(no From)'} not checked yet: check its footer for a TDM reservation, then add it to the Source's senders (${key})`,
+    };
+  }
+
+  // Each email is its own page, so retention keeps it only while it lists an upcoming Concert (deleteExpiredFetches).
+  const url = `mid:${metadata['message-id']?.replace(/^<|>$/g, '') || key}`;
+  // Skipped if imported before: a run that stopped between storing and deleting it.
+  const imported = await db.selectFrom('fetch').select('id').where('source_id', '=', source.id).where('url', '=', url).executeTakeFirst();
+  if (!imported) {
+    await db
+      .insertInto('fetch')
+      .values({
+        source_id: source.id,
+        url,
+        fetched_at: new Date(metadata['arrived-at'] ?? Date.now()),
+        // Not the envelope sender: a bounce address, often coding the subscriber, which no one needs.
+        headers: { recipient: metadata.recipient, from: metadata.from, 'message-id': metadata['message-id'], 'arrived-at': metadata['arrived-at'] },
+        content_type: 'message/rfc822',
+        body: await bucket.get(key),
+      })
+      .execute();
+  }
+  await bucket.delete(key);
+  return { outcome: 'stored' };
 }

@@ -15,5 +15,6 @@ export const readNewsletter =
   async (input) => {
     const email = await PostalMime.parse(input.body);
     const content = email.html ?? `<pre>${escape(email.text ?? '')}</pre>`;
+    // The Fetch's `mid:` URL is no base for links; newsletters link absolutely.
     return readLlm(model)({ ...input, url: undefined, body: `<h1>${escape(email.subject ?? '')}</h1>${content}` });
   };

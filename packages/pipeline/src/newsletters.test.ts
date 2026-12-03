@@ -120,6 +120,19 @@ it("holds a sender's newsletters in R2 until its footer was checked for a TDM re
   expect(store.size).toBe(1);
 });
 
+it('imports the other emails when one cannot be read', async () => {
+  await loadRegistry(db, registry);
+  const { bucket, store } = fakeBucket({ 'a.eml': email(), 'b.eml': { ...email(), metadata: { ...email().metadata, 'message-id': '<43@scheune.test>' } } });
+  const get = bucket.get;
+  bucket.get = async (key) => (key === 'a.eml' ? Promise.reject(new Error('HTTP 500')) : get(key));
+
+  expect(await importNewsletters({ db, bucket })).toEqual([
+    { source: 'scheune-newsletter', outcome: 'failed', error: 'a.eml: HTTP 500' },
+    { source: 'scheune-newsletter', outcome: 'stored' },
+  ]);
+  expect([...store.keys()]).toEqual(['a.eml']);
+});
+
 it('deletes the emails of a retired Source without importing them', async () => {
   await loadRegistry(db, registry);
   await db.transaction().execute((tx) => retireSource({ db: tx }, 'scheune-newsletter'));
