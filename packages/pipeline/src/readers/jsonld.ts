@@ -14,7 +14,7 @@ const plainText = (v: unknown) => {
 // Studentenclub Bärenzwinger sends "€"; the Listing schema takes ISO 4217 codes.
 const currency = (v: unknown) => {
   const c = str(v)?.trim();
-  return c === '€' ? 'EUR' : c?.toUpperCase();
+  return c === '€' ? 'EUR' : c?.toUpperCase() || undefined;
 };
 
 const EVENT_TYPES = new Set(['Event', 'MusicEvent']);

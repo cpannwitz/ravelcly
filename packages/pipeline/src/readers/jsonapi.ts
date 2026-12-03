@@ -56,6 +56,7 @@ export const readJsonApi: Reader = ({ body, timeZone, config }) => {
     return {
       sourceKey: text(f.sourceKey),
       // WordPress APIs send text fields as HTML: entities in titles ("&#8222;"), tags in descriptions.
+      // shortcut: assumes every API's text is HTML, so a plain-text "a <b c" loses "<b c"; add a per-field config flag if a plain-text API appears.
       title: htmlText(get(item, f.title)),
       startAt: start.at,
       localDate: start.date,
