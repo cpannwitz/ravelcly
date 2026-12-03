@@ -22,6 +22,17 @@ Source 4 of this phase: venue newsletters sent to `newsletters+<venue>@stagepoi.
 ## Attribution / display
 - Source link to the venue (newsletters have no public URL; link the venue site).
 
+## Footer checks
+Checked by the founder; a sender with no reservation goes into its Source's `config.senders`.
+
+| Source | Sender | Checked | Reservation |
+|---|---|---|---|
+| saloppe-newsletter | info@saloppe.de | 2026-12-03 | none |
+| zentralwerk-newsletter | woernle@zentralwerk.de | 2026-12-03 | none |
+| hellerau-newsletter | bueschel@hellerau.org | 2026-12-03 | none |
+| dresdner-philharmonie-newsletter | kommunikation@dresdnerphilharmonie.de | 2026-12-03 | none |
+| jazzclub-tonne-newsletter | | not yet: no newsletter has arrived | |
+
 ## Open doubts / unverified
 - Resolved by ADR 0005: raw Fetches are private TDM copies under §44b UrhG; see [tdm-text-and-data-mining.md](tdm-text-and-data-mining.md) for opt-out checks, retention and what may be shown. Newsletters are not "online" works, so a natural-language reservation in the footer counts.
 - Whether newsletters contain personal data (names of staff, the subscriber address) was not assessed.
