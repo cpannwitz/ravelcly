@@ -33,6 +33,14 @@
               "sourceRank": "venue",
               "language": "de",
               "licenceClass": "open"
+            },
+            {
+              "slug": "groovestation-ical",
+              "format": "ical",
+              "url": "https://www.groovestation.de/calendar.ics",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
             }
           ]
         },
@@ -100,6 +108,294 @@
               "slug": "hole-of-fame-rss",
               "format": "rss",
               "url": "https://www.holeoffame.de/events.xml",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "blue-note",
+          "name": "Blue Note",
+          "sources": [
+            {
+              "slug": "blue-note-ical",
+              "format": "ical",
+              "url": "https://bluenote-dresden.de/calendar.ics",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "tante-ju",
+          "name": "Tante Ju",
+          "sources": [
+            {
+              "slug": "tante-ju-ical",
+              "format": "ical",
+              "url": "https://www.liveclub-dresden.de/events.ics",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "blaue-fabrik",
+          "name": "Blaue Fabrik",
+          "sources": [
+            {
+              "slug": "blaue-fabrik-json-api",
+              "format": "json_api",
+              "url": "https://blauefabrik.de/wp-json/tribe/events/v1/events?per_page=50",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": "events",
+                "fields": {
+                  "sourceKey": "url",
+                  "title": "title",
+                  "startAt": "start_date",
+                  "sourceUrl": "url",
+                  "posterUrl": "image.url",
+                  "description": "description"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "slug": "putjatinhaus",
+          "name": "Putjatinhaus",
+          "sources": [
+            {
+              "slug": "putjatinhaus-json-api",
+              "format": "json_api",
+              "url": "https://www.putjatinhaus.de/wp-json/tribe/events/v1/events?per_page=50",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": "events",
+                "fields": {
+                  "sourceKey": "url",
+                  "title": "title",
+                  "startAt": "start_date",
+                  "endAt": "end_date",
+                  "sourceUrl": "url",
+                  "posterUrl": "image.url",
+                  "description": "description"
+                },
+                "tags": { "categories[].name": "category" }
+              }
+            }
+          ]
+        },
+        {
+          "slug": "baerenzwinger",
+          "name": "Studentenclub Bärenzwinger",
+          "sources": [
+            {
+              "slug": "baerenzwinger-json-ld",
+              "format": "json_ld",
+              "url": "https://baerenzwinger.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "jazzclub-tonne",
+          "name": "Jazzclub Tonne",
+          "sources": [
+            {
+              "slug": "jazzclub-tonne-html",
+              "format": "html",
+              "url": "https://www.jazzclubtonne.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": "li.event-list-item",
+                "fields": {
+                  "title": "a.event-list-link img@alt",
+                  "startAt": ".event-date",
+                  "sourceUrl": "a.event-list-link@href",
+                  "posterUrl": "a.event-list-link img@src",
+                  "description": ".event-subtitle",
+                  "ticketUrl": "a.event-tickets-buy@href"
+                },
+                "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.\\s*(?<year>\\d{4})",
+                "tags": { ".event-styles": "genre" }
+              }
+            },
+            {
+              "slug": "jazzclub-tonne-newsletter",
+              "format": "newsletter",
+              "url": "mailto:newsletters+jazzclub-tonne@stagepoi.com",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "zentralwerk",
+          "name": "Zentralwerk",
+          "sources": [
+            {
+              "slug": "zentralwerk-html",
+              "format": "html",
+              "url": "https://zentralwerk.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": ".archiv-item:contains(\"Uhr\"):not(:contains(\"Jeden\"))",
+                "fields": {
+                  "title": "h2.entry-title",
+                  "startAt": ".entry-text",
+                  "sourceUrl": "h2.entry-title a@href",
+                  "posterUrl": "img@src",
+                  "description": ".entry-text"
+                },
+                "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.(?<year>\\d{4})(?:\\s*\\|?\\s*(?<hour>\\d{1,2})(?:[:.](?<minute>\\d{2}))?\\s*Uhr)?"
+              }
+            }
+          ]
+        },
+        {
+          "slug": "katys-garage",
+          "name": "Katy's Garage",
+          "address": "Alaunstraße 48, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "katys-garage-html",
+              "format": "html",
+              "url": "https://katysgarage.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": "ul.slides > li",
+                "fields": {
+                  "title": "h4",
+                  "startAt": ".flexslider-caption",
+                  "sourceUrl": "a@href",
+                  "posterUrl": "img@src",
+                  "description": ".flexslider-shortdescription"
+                },
+                "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.(?<year>\\d{4})(?:\\D{0,20}?(?<hour>\\d{1,2}):(?<minute>\\d{2}))?"
+              }
+            }
+          ]
+        },
+        {
+          "slug": "saloppe",
+          "name": "Saloppe",
+          "address": "Brockhausstraße 1, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "saloppe-html",
+              "format": "html",
+              "url": "https://www.saloppe.de/programm/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": "tr[id^=evt]",
+                "fields": {
+                  "title": "h4",
+                  "startAt": "td.url a",
+                  "sourceUrl": "td.url a@href"
+                },
+                "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\."
+              }
+            }
+          ]
+        },
+        {
+          "slug": "beatpol",
+          "name": "Beatpol",
+          "sources": [
+            {
+              "slug": "beatpol-html-llm",
+              "format": "html_llm",
+              "url": "https://beatpol.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "altes-wettbuero",
+          "name": "Altes Wettbüro",
+          "sources": [
+            {
+              "slug": "altes-wettbuero-html-llm",
+              "format": "html_llm",
+              "url": "https://altes-wettbuero.de/programm.html",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "club-puschkin",
+          "name": "Club Puschkin",
+          "sources": [
+            {
+              "slug": "club-puschkin-html-llm",
+              "format": "html_llm",
+              "url": "https://www.clubpuschkin.de/veranstaltungen/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "club-paula",
+          "name": "Club Paula",
+          "sources": [
+            {
+              "slug": "club-paula-html-llm",
+              "format": "html_llm",
+              "url": "https://club-paula.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "az-conni",
+          "name": "AZ Conni",
+          "sources": [
+            {
+              "slug": "az-conni-html-llm",
+              "format": "html_llm",
+              "url": "https://www.azconni.de/termine/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "hellerau",
+          "name": "Festspielhaus Hellerau",
+          "sources": [
+            {
+              "slug": "hellerau-html-llm",
+              "format": "html_llm",
+              "url": "https://hellerau.org/programm/spielplan?genre=Musik",
               "sourceRank": "venue",
               "language": "de",
               "licenceClass": "open"

@@ -157,6 +157,22 @@ Each feed was fetched once with the pipeline's polite client (robots.txt, ai.txt
 
 Strasse E declares ISO-8859-1 and its bytes are valid Latin-1, but the venue's text is already double-encoded UTF-8 (`Â·`, `â€“`), so descriptions show mojibake after correct decoding. Titles seen so far are ASCII. Hole of Fame titles keep their `DD. Monat – ` prefix.
 
+### 3e. Registry picks (checked 2026-12-03, #10)
+
+Each page was fetched once with the pipeline's polite client and read offline with the Source's reader and config. 21 Venues are in `registry/venues.json`. Pages whose dates use month names ("Fr 04. Dez") go to `html_llm`, because the HTML reader reads numeric months only.
+
+| Left out | Why |
+|---|---|
+| riesa efau | `/.well-known/tdmrep.json` reserves TDM rights |
+| Alter Schlachthof, Junge Garde, Kulturpalast | the programme loads from the venue's undocumented `/api/…` (venue-websites.md: ask first); Kulturpalast's homepage shows only 3 dates |
+| Zentralwerk's iCal feed | hosted on ics.teamup.com, a platform with no `docs/legal/` file; the venue's own page is read instead |
+| Societaetstheater | mostly theatre; its concerts page is 183 kB, with the day and month in separate elements |
+| Hanse 3, Skullcrusher | no upcoming events (Skullcrusher lost its clubhouse) |
+| Downtown | DJ disco nights only |
+| Alte Feuerwache Loschwitz, Projekttheater | few or no upcoming concerts; Feuerwache's list mixes in past events |
+
+The Jazzclub Tonne newsletter is registered as `newsletters+jazzclub-tonne@stagepoi.com`; the founder subscribes that address.
+
 ## 4. Artist identity sources (importing a user's favourites)
 
 | Source | Usable today? | What you get | Terms |
