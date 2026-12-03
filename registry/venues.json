@@ -272,7 +272,8 @@
               "url": "mailto:newsletters+zentralwerk@stagepoi.com",
               "sourceRank": "venue",
               "language": "de",
-              "licenceClass": "open"
+              "licenceClass": "open",
+              "config": { "senders": ["woernle@zentralwerk.de"] }
             }
           ]
         },
@@ -330,7 +331,8 @@
               "url": "mailto:newsletters+saloppe@stagepoi.com",
               "sourceRank": "venue",
               "language": "de",
-              "licenceClass": "open"
+              "licenceClass": "open",
+              "config": { "senders": ["info@saloppe.de"] }
             }
           ]
         },
@@ -422,7 +424,8 @@
               "url": "mailto:newsletters+hellerau@stagepoi.com",
               "sourceRank": "venue",
               "language": "de",
-              "licenceClass": "open"
+              "licenceClass": "open",
+              "config": { "senders": ["bueschel@hellerau.org"] }
             }
           ]
         },
@@ -436,7 +439,8 @@
               "url": "mailto:newsletters+dresdner-philharmonie@stagepoi.com",
               "sourceRank": "venue",
               "language": "de",
-              "licenceClass": "open"
+              "licenceClass": "open",
+              "config": { "senders": ["kommunikation@dresdnerphilharmonie.de"] }
             }
           ]
         },
