@@ -1,0 +1,165 @@
+{
+  "fetchId": "e16f8ad5-2587-4fc1-be9f-1089f6885f08",
+  "source": "hellerau-html-llm",
+  "url": "https://hellerau.org/programm/spielplan?genre=Musik",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Happy New Ear",
+      "artists": [
+        "Nadar Ensemble",
+        "Wolfgang Voigt"
+      ],
+      "date": "2027-01-16",
+      "start": "20:00",
+      "url": "https://hellerau.org/2026-27/happy-new-ear",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2618112"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "1",
+      "title": "Alfred Hitchcocks Psycho",
+      "artists": [
+        "Orchester der Staatsoperette Dresden"
+      ],
+      "date": "2027-01-21",
+      "start": "20:00",
+      "url": "https://hellerau.org/alfred-hitchcocks-psycho",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2630344"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "Alfred Hitchcocks Psycho",
+      "artists": [
+        "Orchester der Staatsoperette Dresden"
+      ],
+      "date": "2027-01-22",
+      "start": "20:00",
+      "url": "https://hellerau.org/alfred-hitchcocks-psycho",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2630615"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Mother of God, Drive Putin Away",
+      "artists": [
+        "Boca Loca Lab"
+      ],
+      "date": "2027-02-01",
+      "start": "20:00",
+      "url": "https://hellerau.org/mother-of-god",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2648251"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "Bandstand",
+      "artists": [],
+      "date": "2027-03-06",
+      "start": "19:00",
+      "url": "https://hellerau.org/2026-27/bandstand",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "Close Encounters: Nah dran! Ein Konzert für junges Publikum ab Klassenstufe 6",
+      "artists": [
+        "Junge Deutsche Philharmonie",
+        "Jun Märkl",
+        "Arabella Steinbacher"
+      ],
+      "date": "2027-03-09",
+      "start": "11:00",
+      "url": "https://hellerau.org/close-encounters-schulkonzert",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2637597"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "Close Encounters: Nah dran!",
+      "artists": [
+        "Junge Deutsche Philharmonie",
+        "Jun Märkl",
+        "Arabella Steinbacher"
+      ],
+      "date": "2027-03-09",
+      "start": "20:00",
+      "url": "https://hellerau.org/close-encounters-nah-dran-1",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2647904"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "7",
+      "title": "Hide To Show",
+      "artists": [
+        "Nadar Ensemble",
+        "Michael Beil"
+      ],
+      "date": "2027-04-09",
+      "start": "10:00",
+      "url": "https://hellerau.org/hide-to-show",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2648860"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "8",
+      "title": "Hide To Show",
+      "artists": [
+        "Nadar Ensemble",
+        "Michael Beil"
+      ],
+      "date": "2027-04-09",
+      "start": "20:00",
+      "url": "https://hellerau.org/hide-to-show",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2648853"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "9",
+      "title": "Mare nostrum / Tenochtitlan – Musiktheater in zwei Teilen",
+      "artists": [
+        "Landesbühnen Sachsen"
+      ],
+      "date": "2027-04-23",
+      "start": "19:30",
+      "url": "https://hellerau.org/mare-nostrum",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2648879"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "10",
+      "title": "Mare nostrum / Tenochtitlan – Musiktheater in zwei Teilen",
+      "artists": [
+        "Landesbühnen Sachsen"
+      ],
+      "date": "2027-04-24",
+      "start": "19:30",
+      "url": "https://hellerau.org/mare-nostrum",
+      "ticketUrls": [
+        "https://hellerau.reservix.de/p/reservix/event/2648881"
+      ],
+      "isMusic": true
+    }
+  ]
+}

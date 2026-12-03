@@ -1,0 +1,291 @@
+{
+  "fetchId": "03187cdd-acde-423c-90fc-4fe5cc77d6f3",
+  "source": "tante-ju-ical",
+  "url": "https://www.liveclub-dresden.de/events.ics",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "KUULT | neues Album \"Karussell\"",
+      "artists": [
+        "Kuult"
+      ],
+      "date": "2026-12-04",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/kuult-2026/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "1",
+      "title": "Depeche Reload | Tribute to Depeche Mode",
+      "artists": [
+        "Depeche Reload"
+      ],
+      "date": "2026-12-05",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/depeche-reload-a-tribute-to-depeche-mode/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "Kwam.E",
+      "artists": [
+        "Kwam.E"
+      ],
+      "date": "2026-12-08",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/kwam-e/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Jailbreakers | The early years of AC/DC",
+      "artists": [
+        "The Jailbreakers"
+      ],
+      "date": "2026-12-12",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/jailbreakers-2026/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "PULSE | The Best of Pink Floyd",
+      "artists": [
+        "PULSE"
+      ],
+      "date": "2026-12-19",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/pulse-the-best-of-pink-floyd-2026/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "Four Imaginary Boys - The Cure Tribute (D)",
+      "artists": [
+        "Four Imaginary Boys"
+      ],
+      "date": "2027-01-15",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/four-imaginary-boys-the-cure-tribute-d-3/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "Seattle Grunge Evening & friends",
+      "artists": [
+        "Given2Fly",
+        "Love Buzz",
+        "Anger is a Gift"
+      ],
+      "date": "2027-01-16",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/seattle-grunge-evening-friends/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "7",
+      "title": "Tim Peters",
+      "artists": [
+        "Tim Peters"
+      ],
+      "date": "2027-01-29",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/tim-peters/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "8",
+      "title": "BAD COMPANY Legacy feat. Dave Colwell & Robert Hart",
+      "artists": [
+        "Bad Company Legacy",
+        "Dave Colwell",
+        "Robert Hart"
+      ],
+      "date": "2027-02-05",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/bad-company-legacy-feat-dave-colwell-robert-hart/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "9",
+      "title": "WAVING THE GUNS",
+      "artists": [
+        "Waving The Guns"
+      ],
+      "date": "2027-02-10",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/waving-the-guns-2/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "10",
+      "title": "MY'TALLICA | Deutschlands gefragteste Metallica Tribute Show",
+      "artists": [
+        "MY'TALLICA"
+      ],
+      "date": "2027-02-13",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/mytallica-deutschlands-gefragteste-metallica-tribute-show-2027/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "11",
+      "title": "Schandmaul",
+      "artists": [
+        "Schandmaul",
+        "Gossenpoeten"
+      ],
+      "date": "2027-02-20",
+      "start": "19:30",
+      "url": "https://www.liveclub-dresden.de/konzert/schandmaul/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "12",
+      "title": "Waving the Guns",
+      "artists": [
+        "Waving The Guns"
+      ],
+      "date": "2027-03-10",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/waving-the-guns-2027/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "13",
+      "title": "VARG",
+      "artists": [
+        "VARG",
+        "ASENBLUT"
+      ],
+      "date": "2027-03-12",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/varg/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "14",
+      "title": "Rebel Monster | Tribute to Volbeat",
+      "artists": [
+        "Rebel Monster"
+      ],
+      "date": "2027-03-19",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/rebel-monster-tribute-to-volbeat-2027/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "15",
+      "title": "JOE | a tribute to Cocker!",
+      "artists": [
+        "JOE ...a tribute to Cocker!"
+      ],
+      "date": "2027-03-20",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/joe-a-tribute-to-cocker/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "16",
+      "title": "Fools Garden",
+      "artists": [
+        "Fools Garden"
+      ],
+      "date": "2027-04-09",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/fools-garden/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "17",
+      "title": "LETZ-ZEP | UK`S MOST AUTHENTIC LED ZEPPELIN TRIBUTE BAND",
+      "artists": [
+        "LETZ-ZEP"
+      ],
+      "date": "2027-04-16",
+      "start": "20:30",
+      "url": "https://www.liveclub-dresden.de/konzert/letz-zep-uks-most-authentic-led-zeppelin-tribute-band-2027/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "18",
+      "title": "RPWL \"World Through My Eyes\" | neues Album",
+      "artists": [
+        "RPWL"
+      ],
+      "date": "2027-04-18",
+      "start": "18:00",
+      "url": "https://www.liveclub-dresden.de/konzert/rpwl-world-through-my-eyes-neues-album/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "19",
+      "title": "Tom Hengst",
+      "artists": [
+        "Tom Hengst"
+      ],
+      "date": "2027-05-05",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/tom-hengst/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "20",
+      "title": "LIFT Rockballaden",
+      "artists": [
+        "LIFT",
+        "Sascha Aust & Friends feat. Bernd Aust"
+      ],
+      "date": "2027-06-19",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/lift-rockballaden/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "21",
+      "title": "Torfrock",
+      "artists": [
+        "Torfrock"
+      ],
+      "date": "2027-10-16",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/torfrock/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "22",
+      "title": "FOCUS",
+      "artists": [
+        "Focus"
+      ],
+      "date": "2027-10-17",
+      "start": "20:00",
+      "url": "https://www.liveclub-dresden.de/konzert/focus/",
+      "ticketUrls": [],
+      "isMusic": true
+    }
+  ]
+}

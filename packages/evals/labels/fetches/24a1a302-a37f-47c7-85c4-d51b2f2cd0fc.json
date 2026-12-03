@@ -1,0 +1,73 @@
+{
+  "fetchId": "24a1a302-a37f-47c7-85c4-d51b2f2cd0fc",
+  "source": "blaue-fabrik-json-api",
+  "url": "https://blauefabrik.de/wp-json/tribe/events/v1/events?per_page=50",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Ausstellung „Das Geheimnis von Emet und mystische Schatten“",
+      "artists": [
+        "Nemesis Sopor"
+      ],
+      "date": "2026-12-04",
+      "start": "19:00",
+      "url": "https://blauefabrik.de/event/ausstellung-das-geheimnis-von-emet-und-mystische-schatten/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "Konzert „Fear O´ She“",
+      "artists": [
+        "Fear O´ She"
+      ],
+      "date": "2026-12-06",
+      "start": "19:00",
+      "url": "https://blauefabrik.de/event/konzert-fear-o-she/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "KammerFabrik V: Tightrope Moon (UK)",
+      "artists": [
+        "Tightrope Moon"
+      ],
+      "date": "2026-12-10",
+      "start": "18:00",
+      "url": "https://blauefabrik.de/event/kammerfabrik-v-tightrope-moon-uk/",
+      "ticketUrls": [
+        "https://www.tixforgigs.com/de-DE/Event/77566/kammerfabrik-v-tightrope-moon-folk-aus-uk-blaue-fabrik-dresden"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "KlangWelten 1 – „Wie klingt Sehnsucht?“",
+      "artists": [
+        "Yara Abou Fakher",
+        "Johann von Ruthendorf"
+      ],
+      "date": "2027-01-22",
+      "start": "20:00",
+      "url": "https://blauefabrik.de/event/konzert-wie-klingt-sehnsucht/",
+      "ticketUrls": [
+        "https://www.tixforgigs.com/de-de/Event/78767"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "KlangWelten 2 „Pittoresk“",
+      "artists": [
+        "Pittoresk"
+      ],
+      "date": "2027-02-19",
+      "start": "20:00",
+      "url": "https://blauefabrik.de/event/klangwelten-2-pittoresk/",
+      "ticketUrls": [],
+      "isMusic": true
+    }
+  ]
+}

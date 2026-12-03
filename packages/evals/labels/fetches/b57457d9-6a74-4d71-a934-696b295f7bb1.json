@@ -1,0 +1,108 @@
+{
+  "fetchId": "b57457d9-6a74-4d71-a934-696b295f7bb1",
+  "source": "strasse-e-rss",
+  "url": "http://www.strasse-e.de/strasse-e.xml",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Something Wicked This Way Comes II...",
+      "artists": [
+        "Genocide Organ",
+        "Ex.Order",
+        "Spur On To XS",
+        "DJ Philipp Strobel",
+        "DJ Eric the Red"
+      ],
+      "date": "2026-12-05",
+      "url": "http://www.strasse-e.de/termine.php?id=8589",
+      "ticketUrls": [
+        "https://towerpromotions.bigcartel.com/product/swtwcii"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "1",
+      "title": "TROPO HEATS XXL CHRISTMAS",
+      "artists": [
+        "BERKO",
+        "DJ Alex",
+        "SEKOU",
+        "MICHEL",
+        "Anatol Cyberia"
+      ],
+      "date": "2026-12-26",
+      "url": "http://www.strasse-e.de/termine.php?id=8660",
+      "ticketUrls": [
+        "https://dresdenvibes.stgdts.com/events/tropo-heats-reithalle-20261226-E1bwL"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "31 Jahre Bunker - Agonoize, SITD, Absolute Body Control, Frett",
+      "artists": [
+        "Agonoize",
+        "S.I.T.D.",
+        "Absolute Body Control",
+        "Frett"
+      ],
+      "date": "2027-02-13",
+      "url": "http://www.strasse-e.de/termine.php?id=8620",
+      "ticketUrls": [
+        "https://city-ticket.de/events/31-jahre-bunker-strasse-e-dresden-reithalle-strae-e-2027-02-13/"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Zeromancer - Testimonial Tour 2027",
+      "artists": [
+        "Zeromancer",
+        "Lakeside X"
+      ],
+      "date": "2027-02-27",
+      "url": "http://www.strasse-e.de/termine.php?id=8585",
+      "ticketUrls": [
+        "https://www.eventim.de/event/zeromancer-reithalle-strasse-e-21957195/?affiliate=HCS&utm_campaign=eventim&utm_source=HCS&utm_medium=dp"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "Philip Boa",
+      "artists": [
+        "Phillip Boa and the Voodooclub"
+      ],
+      "date": "2027-03-06",
+      "start": "20:00",
+      "url": "http://www.strasse-e.de/termine.php?id=8546",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "THE CUREHEADS (UK) + SIOUXSIE AND THE BUDGIEES (UK)",
+      "artists": [
+        "The Cureheads",
+        "Siouxsie and the Budgiees"
+      ],
+      "date": "2027-04-09",
+      "url": "http://www.strasse-e.de/termine.php?id=8614",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "Philip Boa",
+      "artists": [
+        "Phillip Boa and the Voodooclub"
+      ],
+      "date": "2027-04-10",
+      "start": "20:00",
+      "url": "http://www.strasse-e.de/termine.php?id=8547",
+      "ticketUrls": [],
+      "isMusic": true
+    }
+  ]
+}

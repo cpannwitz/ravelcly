@@ -1,0 +1,95 @@
+{
+  "fetchId": "42d263d2-8613-4d5b-8044-1c991f0d4987",
+  "source": "altes-wettbuero-html-llm",
+  "url": "https://altes-wettbuero.de/programm.html",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "TANZBÜRO Party – Welcome 2027!",
+      "artists": [],
+      "date": "2027-01-02",
+      "start": "20:30",
+      "url": "https://altes-wettbuero.de/programm/1923.html",
+      "ticketUrls": [
+        "https://www.eventim-light.com/de/a/59fa580306f250049bdc32ab/e/6aecd92c2fdc705fa7362ddc"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "1",
+      "title": "Showly / Tye Henney",
+      "artists": [
+        "Showly",
+        "Tye Henney",
+        "G Mizzo",
+        "PRIMO Fanio"
+      ],
+      "date": "2027-02-02",
+      "start": "20:00",
+      "url": "https://altes-wettbuero.de/programm/1924.html",
+      "ticketUrls": [
+        "https://www.eventim-light.com/de/a/59fa580306f250049bdc32ab/e/6b006c0d0babea4acabec934"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "Jazz Not Jazz feat. СОЮЗ (SOYUZ) -live-",
+      "artists": [
+        "СОЮЗ (SOYUZ)",
+        "Studio 17",
+        "DNZ"
+      ],
+      "date": "2027-03-14",
+      "start": "20:00",
+      "url": "https://altes-wettbuero.de/programm/1909.html",
+      "ticketUrls": [
+        "https://www.eventim-light.com/de/a/59fa580306f250049bdc32ab/e/6a31d9c947748daf04ddf8c8?lang=de"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Julia Effekt – Legt die Sträusse nieder Tour 2027",
+      "artists": [
+        "Julia Effekt"
+      ],
+      "date": "2027-03-17",
+      "start": "20:00",
+      "url": "https://altes-wettbuero.de/programm/1913.html",
+      "ticketUrls": [
+        "https://www.eventim.de/event/julia-effekt-legt-die-straeusse-nieder-tour-2027-altes-wettbuero-22093898/?affiliate=FKP"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "Lasse Matthiessen – live in Dresden",
+      "artists": [
+        "Lasse Matthiessen"
+      ],
+      "date": "2027-05-23",
+      "start": "19:00",
+      "url": "https://altes-wettbuero.de/programm/1918.html",
+      "ticketUrls": [
+        "https://www.saxticket.de/alle-tickets/1590-lasse-matthiessen-d.html"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "Jazz Not Jazz feat. THEODOR -live-",
+      "artists": [
+        "THEODOR"
+      ],
+      "date": "2027-05-27",
+      "start": "20:30",
+      "url": "https://altes-wettbuero.de/programm/1925.html",
+      "ticketUrls": [
+        "https://www.eventim-light.com/de/a/59fa580306f250049bdc32ab/e/6b005b1cf08fe148f62f5dc0"
+      ],
+      "isMusic": true
+    }
+  ]
+}

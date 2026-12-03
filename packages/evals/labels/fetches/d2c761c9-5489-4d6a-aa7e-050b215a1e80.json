@@ -1,0 +1,540 @@
+{
+  "fetchId": "d2c761c9-5489-4d6a-aa7e-050b215a1e80",
+  "source": "groovestation-rss",
+  "url": "https://www.groovestation.de/rss.xml",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2026-12-03",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-03-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "Zurück in die Zukunft",
+      "artists": [],
+      "date": "2026-12-04",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-04-zurueck-in-die-zukunft",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "Glühmarkt by Schöner Tag Kollektiv",
+      "artists": [],
+      "date": "2026-12-05",
+      "start": "11:00",
+      "url": "https://www.groovestation.de/event/2026-12-05-gluehmarkt-by-schoener-tag-kollektiv",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "3",
+      "title": "Tanzvergnügen by Schöner Tag Kollektiv",
+      "artists": [],
+      "date": "2026-12-05",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-05-tanzvergnuegen-by-schoener-tag-kollektiv",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2026-12-07",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-07-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "5",
+      "title": "PaulK",
+      "artists": [
+        "PaulK"
+      ],
+      "date": "2026-12-07",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-07-paulk",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2026-12-08",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-08-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "7",
+      "title": "MiDi w/ Souphlé & Jun Choi",
+      "artists": [
+        "Souphlé",
+        "Jun Choi"
+      ],
+      "date": "2026-12-09",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-09-midi-w-souphle-jun-choi",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "8",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2026-12-10",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-10-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "9",
+      "title": "Teenage Dream",
+      "artists": [],
+      "date": "2026-12-11",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-11-teenage-dream",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "10",
+      "title": "NewDEF Jam Vol. 11",
+      "artists": [],
+      "date": "2026-12-12",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-12-newdef-jam-vol-11",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "11",
+      "title": "GrooveQuiz – Weihnachts Edition",
+      "artists": [],
+      "date": "2026-12-13",
+      "start": "17:00",
+      "url": "https://www.groovestation.de/event/2026-12-13-groovequiz-weihnachts-edition",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "12",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2026-12-14",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-14-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "13",
+      "title": "NinaMarie",
+      "artists": [
+        "NinaMarie"
+      ],
+      "date": "2026-12-15",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-15-ninamarie",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "14",
+      "title": "Sandra Claus",
+      "artists": [
+        "Sandra Claus"
+      ],
+      "date": "2026-12-15",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-15-sandra-claus",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "15",
+      "title": "The Lazy Boys",
+      "artists": [
+        "The Lazy Boys"
+      ],
+      "date": "2026-12-17",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-17-the-lazy-boys",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "16",
+      "title": "Die Art",
+      "artists": [
+        "Die Art"
+      ],
+      "date": "2026-12-18",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-18-die-art",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "17",
+      "title": "Die Art",
+      "artists": [
+        "Die Art"
+      ],
+      "date": "2026-12-19",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-19-die-art",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "18",
+      "title": "Indie Kisses",
+      "artists": [],
+      "date": "2026-12-19",
+      "start": "21:30",
+      "url": "https://www.groovestation.de/event/2026-12-19-indie-kisses",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "19",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2026-12-21",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-21-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "20",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2026-12-22",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-22-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "21",
+      "title": "MiDi w/ DRUCKAUSGLEICH & DJ Menschester",
+      "artists": [
+        "DRUCKAUSGLEICH",
+        "DJ Menschester"
+      ],
+      "date": "2026-12-23",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-23-midi-w-druckausgleich-dj-menschester",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "22",
+      "title": "Frohe Weihnachten",
+      "artists": [],
+      "date": "2026-12-24",
+      "start": "15:00",
+      "url": "https://www.groovestation.de/event/2026-12-24-frohe-weihnachten",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "23",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2026-12-25",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-25-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "24",
+      "title": "Uncanny Valley Betriebsweihnachtsfeier",
+      "artists": [],
+      "date": "2026-12-26",
+      "start": "20:00",
+      "url": "https://www.groovestation.de/event/2026-12-26-uncanny-valley-betriebsweihnachtsfeier",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "25",
+      "title": "mi amo",
+      "artists": [],
+      "date": "2026-12-27",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-27-mi-amo",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "26",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2026-12-28",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-28-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "27",
+      "title": "Tumba-ito",
+      "artists": [
+        "Tumba-ito"
+      ],
+      "date": "2026-12-29",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2026-12-29-tumba-ito",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "28",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2026-12-30",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2026-12-30-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "29",
+      "title": "Silvester",
+      "artists": [],
+      "date": "2026-12-31",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2026-12-31-silvester",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "30",
+      "title": "female pop night",
+      "artists": [],
+      "date": "2027-01-02",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2027-01-02-female-pop-night",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "31",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2027-01-04",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-04-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "32",
+      "title": "GrooveQuiz",
+      "artists": [],
+      "date": "2027-01-05",
+      "start": "18:30",
+      "url": "https://www.groovestation.de/event/2027-01-05-groovequiz",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "33",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2027-01-07",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-07-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "34",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2027-01-11",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-11-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "35",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2027-01-12",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-12-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "36",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2027-01-13",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-13-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "37",
+      "title": "Billard & Bar",
+      "artists": [],
+      "date": "2027-01-14",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-14-billard-bar",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "38",
+      "title": "KAUTA",
+      "artists": [
+        "KAUTA"
+      ],
+      "date": "2027-01-14",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2027-01-14-kauta",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "39",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2027-01-18",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-18-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "40",
+      "title": "I bet you look good on the dancefloor w/ !Mauf",
+      "artists": [
+        "!Mauf"
+      ],
+      "date": "2027-01-22",
+      "start": "21:00",
+      "url": "https://www.groovestation.de/event/2027-01-22-i-bet-you-look-good-on-the-dancefloor-w-mauf",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "41",
+      "title": "Puzzle01099 - Geburtstag 3.0",
+      "artists": [],
+      "date": "2027-01-23",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2027-01-23-puzzle01099-geburtstag-30",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "42",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2027-01-25",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-01-25-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "43",
+      "title": "Poetry Slam",
+      "artists": [],
+      "date": "2027-01-27",
+      "start": "18:30",
+      "url": "https://www.groovestation.de/event/2027-01-27-poetry-slam",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "44",
+      "title": "Kurkapelle Sonnendeck",
+      "artists": [
+        "Kurkapelle Sonnendeck"
+      ],
+      "date": "2027-01-30",
+      "start": "18:30",
+      "url": "https://www.groovestation.de/event/2027-01-30-kurkapelle-sonnendeck",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "45",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2027-02-01",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-02-01-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "46",
+      "title": "GrooveQuiz",
+      "artists": [],
+      "date": "2027-02-02",
+      "start": "18:30",
+      "url": "https://www.groovestation.de/event/2027-02-02-groovequiz",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "47",
+      "title": "T9 aka Torky & doZ9",
+      "artists": [
+        "T9",
+        "Torky",
+        "doZ9"
+      ],
+      "date": "2027-02-13",
+      "start": "18:30",
+      "url": "https://www.groovestation.de/event/2027-02-13-t9-aka-torky-doz9",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "48",
+      "title": "Kickermontag",
+      "artists": [],
+      "date": "2027-02-15",
+      "start": "18:00",
+      "url": "https://www.groovestation.de/event/2027-02-15-kickermontag",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "49",
+      "title": "Rene El Khazraje (MC Rene)",
+      "artists": [
+        "Rene El Khazraje"
+      ],
+      "date": "2027-02-18",
+      "start": "19:00",
+      "url": "https://www.groovestation.de/event/2027-02-18-rene-el-khazraje-mc-rene",
+      "ticketUrls": [],
+      "isMusic": false
+    }
+  ]
+}

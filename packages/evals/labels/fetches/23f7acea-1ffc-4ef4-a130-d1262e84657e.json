@@ -1,0 +1,127 @@
+{
+  "fetchId": "23f7acea-1ffc-4ef4-a130-d1262e84657e",
+  "source": "putjatinhaus-json-api",
+  "url": "https://www.putjatinhaus.de/wp-json/tribe/events/v1/events?per_page=50",
+  "reviewed": true,
+  "listings": [
+    {
+      "key": "0",
+      "title": "AUSVERKAUFT! THIELs TREFFEN mit Michael Kretschmer",
+      "artists": [
+        "Michael Kretschmer"
+      ],
+      "date": "2026-12-03",
+      "start": "20:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/thiels-treffen-mit-michael-kretschmer/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "Literaturkreis im Putjatinhaus",
+      "artists": [],
+      "date": "2026-12-10",
+      "start": "19:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/literaturkreis-im-putjatinhaus-25/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "2",
+      "title": "Konzert: dreifarbenblau",
+      "artists": [
+        "dreifarbenblau"
+      ],
+      "date": "2026-12-10",
+      "start": "19:30",
+      "url": "https://www.putjatinhaus.de/veranstaltung/konzert-dreifarbenblau/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Stadtteilfest „Zschachwitzer Dorfmeile“",
+      "artists": [
+        "Dresdner Literaturner e. V.",
+        "Gert Scykalka",
+        "Michael Bula & Freunde"
+      ],
+      "date": "2026-12-12",
+      "start": "14:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/stadtteilfest-zschachwitzer-dorfmeile-9/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "4",
+      "title": "Café Sokrates – Offener Diskussionskreis",
+      "artists": [
+        "Dr. phil. J. Lindenhan"
+      ],
+      "date": "2026-12-14",
+      "start": "19:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/cafe-sokrates-offener-diskussionskreis-23/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "5",
+      "title": "THIELs TREFFEN mit Kati Grasse",
+      "artists": [
+        "Kati Grasse"
+      ],
+      "date": "2027-01-21",
+      "start": "20:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/thiels-treffen-mit-kati-grasse/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "6",
+      "title": "Vinyl-Lounge im Januar: Warme Grooves für kalte Tage – Jazz in all seinen Spielarten",
+      "artists": [],
+      "date": "2027-01-22",
+      "start": "19:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/vinyl-lounge-im-januar-warme-grooves-fuer-kalte-tage-jazz-in-all-seinen-spielarten/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "7",
+      "title": "THIELs REISE – von Sydney bis Melbourne",
+      "artists": [
+        "Mario Thiel"
+      ],
+      "date": "2027-01-28",
+      "start": "20:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/thiel-reist-australien/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "8",
+      "title": "THIELs TREFFEN mit Kathrin Kondaurow",
+      "artists": [
+        "Kathrin Kondaurow"
+      ],
+      "date": "2027-04-29",
+      "start": "20:00",
+      "url": "https://www.putjatinhaus.de/veranstaltung/thiels-treffen-mit-kathrin-kondaurow/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "9",
+      "title": "Lesung: „Das Leben ist eine Reise“",
+      "artists": [
+        "Cara Catalina Fox",
+        "Tabea Weingardtner"
+      ],
+      "date": "2027-05-13",
+      "start": "19:30",
+      "url": "https://www.putjatinhaus.de/veranstaltung/lesung-das-leben-ist-eine-reise/",
+      "ticketUrls": [],
+      "isMusic": false
+    }
+  ]
+}
