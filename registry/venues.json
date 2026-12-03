@@ -401,6 +401,84 @@
               "licenceClass": "open"
             }
           ]
+        },
+        {
+          "slug": "wu5",
+          "name": "Studentenclub Wu5",
+          "address": "August-Bebel-Straße 12, 01219 Dresden",
+          "sources": [
+            {
+              "slug": "wu5-html",
+              "format": "html",
+              "url": "https://wu5.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": ".views-row:has(time):not(:contains(\"Geöffnet\"))",
+                "fields": {
+                  "title": ".views-field-title a",
+                  "startAt": "time",
+                  "sourceUrl": ".views-field-title a@href"
+                },
+                "date": "(?<day>\\d{1,2})\\.(?<month>\\d{1,2})\\.(?<year>\\d{2})\\s*-\\s*(?<hour>\\d{1,2}):(?<minute>\\d{2})"
+              }
+            }
+          ]
+        },
+        {
+          "slug": "objekt-klein-a",
+          "name": "objekt klein a",
+          "address": "Meschwitzstraße 9, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "objekt-klein-a-html",
+              "format": "html",
+              "url": "https://objektkleina.com/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open",
+              "config": {
+                "items": "article.child:contains(\"Start:\")",
+                "fields": {
+                  "title": "h2",
+                  "startAt": "",
+                  "description": ".child__body p"
+                },
+                "date": "Date:\\s*(?<day>\\d{2}) (?<month>\\d{2}) (?<year>\\d{2})(?:\\s*Start:\\s*(?<hour>\\d{1,2}):(?<minute>\\d{2}))?"
+              }
+            }
+          ]
+        },
+        {
+          "slug": "sektor-evolution",
+          "name": "Sektor Evolution",
+          "address": "An der Eisenbahn 2, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "sektor-evolution-html-llm",
+              "format": "html_llm",
+              "url": "https://www.sektor-evolution.de/dates/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
+        },
+        {
+          "slug": "veraenderbar",
+          "name": "Veränderbar",
+          "address": "Görlitzer Straße 42, 01099 Dresden",
+          "sources": [
+            {
+              "slug": "veraenderbar-html-llm",
+              "format": "html_llm",
+              "url": "https://artderkultur.de/",
+              "sourceRank": "venue",
+              "language": "de",
+              "licenceClass": "open"
+            }
+          ]
         }
       ]
     }
