@@ -1,0 +1,96 @@
+{
+  "fetchId": "869a4f40-5300-45ed-b9ab-d23ea00d82a9",
+  "source": "objekt-klein-a-html",
+  "url": "https://objektkleina.com/",
+  "reviewed": false,
+  "listings": [
+    {
+      "key": "0",
+      "title": "ROUTINE",
+      "artists": [
+        "Carl Hang",
+        "CRYME",
+        "eves120",
+        "SAM",
+        "Krackk",
+        "Sarah Mezentseva"
+      ],
+      "date": "2026-12-05",
+      "start": "23:00",
+      "url": "https://objektkleina.com/#routine",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "1",
+      "title": "CRUSH",
+      "artists": [
+        "Josie Miller",
+        "SLIC UNIT",
+        "sophti",
+        "PIG"
+      ],
+      "date": "2026-12-12",
+      "start": "23:00",
+      "url": "https://objektkleina.com/#crush",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "BOARDING: Tolerave",
+      "artists": [],
+      "date": "2026-12-17",
+      "start": "22:00",
+      "url": "https://objektkleina.com/#boarding-tolerave",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Sachsentrance",
+      "artists": [
+        "The Jakob Sister",
+        "RaverPik",
+        "Bambi (Menage a Trois)",
+        "Atreo",
+        "Sabu!",
+        "Alviker",
+        "DJ KAIDO"
+      ],
+      "date": "2026-12-18",
+      "start": "23:00",
+      "url": "https://objektkleina.com/#sachsentrance",
+      "ticketUrls": [
+        "http://www.sachsentrance.com/"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "Plätzchentausch",
+      "artists": [
+        "Dorian Fecht",
+        "Johænsson",
+        "GlutenfreeGirlz",
+        "Greta Spark",
+        "Marcel Koar"
+      ],
+      "date": "2026-12-26",
+      "start": "22:00",
+      "url": "https://objektkleina.com/#platzchentausch",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "Jahresrückblick",
+      "artists": [],
+      "date": "2026-12-31",
+      "start": "23:00",
+      "url": "https://objektkleina.com/#jahresruckblick",
+      "ticketUrls": [],
+      "isMusic": true
+    }
+  ]
+}

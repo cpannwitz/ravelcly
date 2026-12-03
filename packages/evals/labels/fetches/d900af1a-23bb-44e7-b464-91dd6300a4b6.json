@@ -1,0 +1,134 @@
+{
+  "fetchId": "d900af1a-23bb-44e7-b464-91dd6300a4b6",
+  "source": "zentralwerk-html",
+  "url": "https://zentralwerk.de/",
+  "reviewed": false,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Philo-Abend: Auf den Spuren Hegels: Gewissen, schöne Seele, Verzeihung",
+      "artists": [],
+      "date": "2026-12-03",
+      "start": "19:30",
+      "url": "https://zentralwerk.de/archiv/philo-abend/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "Zentral Sessions – Offene Jam Session",
+      "artists": [],
+      "date": "2026-12-06",
+      "start": "18:00",
+      "url": "https://zentralwerk.de/archiv/zentral-sessions/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "Sonntags im Foyer: Borders Down + 30000 Monkies",
+      "artists": [
+        "Borders Down",
+        "30000 Monkies"
+      ],
+      "date": "2026-12-06",
+      "start": "19:30",
+      "url": "https://zentralwerk.de/archiv/sonntags-im-foyer-40/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Sonntags im Foyer: Aufrichtiges Zappa",
+      "artists": [
+        "Aufrichtiges Zappa"
+      ],
+      "date": "2026-12-13",
+      "start": "19:30",
+      "url": "https://zentralwerk.de/archiv/sonntags-im-foyer-41/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "FRIEDENSSTIFTER – musikalisch-dokumentarische Vorstellung",
+      "artists": [
+        "Das Thema",
+        "Dresdner Sinfoniker"
+      ],
+      "date": "2026-12-14",
+      "start": "09:30",
+      "url": "https://zentralwerk.de/archiv/friedensstifter-1/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "FRIEDENSSTIFTER – musikalisch-dokumentarische Vorstellung",
+      "artists": [
+        "Das Thema",
+        "Dresdner Sinfoniker"
+      ],
+      "date": "2026-12-14",
+      "start": "19:00",
+      "url": "https://zentralwerk.de/archiv/friedensstifter-2/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "HORROR SHORT FILMS",
+      "artists": [],
+      "date": "2026-12-18",
+      "start": "20:00",
+      "url": "https://zentralwerk.de/archiv/horror-short-films/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "7",
+      "title": "Foyerkonzert: Fraktal + Helium5",
+      "artists": [
+        "Fraktal",
+        "Helium5"
+      ],
+      "date": "2026-12-18",
+      "start": "19:30",
+      "url": "https://zentralwerk.de/archiv/foyerkonzert-6/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "8",
+      "title": "4tel12 Konzertreihe",
+      "artists": [],
+      "date": "2026-12-20",
+      "start": "11:15",
+      "url": "https://zentralwerk.de/archiv/4tel12-12/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "9",
+      "title": "Tanztee",
+      "artists": [
+        "Marc Hartmann & sein Tanzorchester"
+      ],
+      "date": "2026-12-20",
+      "start": "14:30",
+      "url": "https://zentralwerk.de/archiv/tanztee-3/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "10",
+      "title": "Das Zentralwerk im Film",
+      "artists": [],
+      "date": "2026-12-22",
+      "start": "20:00",
+      "url": "https://zentralwerk.de/archiv/das-zentralwerk-im-film/",
+      "ticketUrls": [],
+      "isMusic": false
+    }
+  ]
+}

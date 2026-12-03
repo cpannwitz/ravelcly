@@ -1,0 +1,68 @@
+{
+  "fetchId": "985dfbbd-7cc1-4fdf-ad5b-fb1da8509268",
+  "source": "wu5-html",
+  "url": "https://wu5.de/",
+  "reviewed": false,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Barabend",
+      "artists": [],
+      "date": "2026-12-03",
+      "start": "20:00",
+      "url": "https://wu5.de/node/1815",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "Weihnachts-Karaoke",
+      "artists": [],
+      "date": "2026-12-10",
+      "start": "20:00",
+      "url": "https://wu5.de/node/1820",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "WuQon",
+      "artists": [],
+      "date": "2026-12-11",
+      "start": "20:00",
+      "url": "https://wu5.de/node/1819",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "LIVE im TUSCULUM: Bands gesucht !!!",
+      "artists": [],
+      "date": "2026-12-17",
+      "start": "19:30",
+      "url": "https://wu5.de/node/1610",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "4",
+      "title": "[ˈwʊdˌstɒk] - Jamsession Nr. 154",
+      "artists": [],
+      "date": "2026-12-17",
+      "start": "20:00",
+      "url": "https://wu5.de/node/1618",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "Wir versenken das Jahr 2026",
+      "artists": [],
+      "date": "2026-12-22",
+      "start": "20:00",
+      "url": "https://wu5.de/node/1821",
+      "ticketUrls": [],
+      "isMusic": true
+    }
+  ]
+}

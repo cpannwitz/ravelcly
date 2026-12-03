@@ -1,0 +1,243 @@
+{
+  "fetchId": "0adecaae-d2ee-452d-89d0-05112e116ac7",
+  "source": "baerenzwinger-json-ld",
+  "url": "https://baerenzwinger.de/",
+  "reviewed": false,
+  "listings": [
+    {
+      "key": "0",
+      "title": "Abgesagt! - XXXiX. Weihnachstmannsackhüpfstaffelmarathon",
+      "artists": [],
+      "date": "2026-12-04",
+      "url": "https://baerenzwinger.de/Veranstaltungen/xxxix-weihnachstmannsackhuepfstaffelmarathon/",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "ABGESAGT! Warmup WMSHSM Party",
+      "artists": [
+        "DJ Elyra"
+      ],
+      "date": "2026-12-04",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/warmup-wmhsm-party-2026/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "2",
+      "title": "Die Bärenzwinger Christmas Party",
+      "artists": [
+        "Die Willis"
+      ],
+      "date": "2026-12-05",
+      "start": "19:30",
+      "url": "https://baerenzwinger.de/Veranstaltungen/die-baerenzwinger-christmas-party/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "3",
+      "title": "Kennt Ihr schon...? Pitchen statt Swipen",
+      "artists": [],
+      "date": "2026-12-09",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/kennt-ihr-schon-pitchen-statt-swipen-dez26/",
+      "ticketUrls": [
+        "https://www.tickettailor.com/events/kenntihrschondresden/2223962"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "4",
+      "title": "Le Batardeau Noir",
+      "artists": [
+        "Walter Faber",
+        "DJ Bastard"
+      ],
+      "date": "2026-12-11",
+      "start": "21:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/le-batardeau-noir-cb/var/ri-5.l-L1",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "5",
+      "title": "Swingin Bluebirds",
+      "artists": [
+        "The Swingin' Bluebirds"
+      ],
+      "date": "2026-12-13",
+      "start": "19:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/swingin-bluebirds-19/",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "Thomas Schernikau - From Forced To Mode",
+      "artists": [
+        "Thomas Schernikau"
+      ],
+      "date": "2026-12-17",
+      "start": "20:30",
+      "url": "https://baerenzwinger.de/Veranstaltungen/thomas-schernikau-from-forced-to-mode/",
+      "ticketUrls": [
+        "https://www.eventim.de/event/thomas-schernikau-studentenclub-baerenzwinger-e-v-21701576/?srsltid=AYCX9vKItJXc-Qk004xsSt56FWrY0Nj4s0QAT--YyCqHV21P_v10k5jj"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "7",
+      "title": "Dreieckscomedy",
+      "artists": [],
+      "date": "2026-12-18",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/dreieckscomedy-jan-mar-26/var/ri-9.l-L1",
+      "ticketUrls": [
+        "https://rausgegangen.de/events/dreiecks-comedy-die-stand-up-show-in-dresden-2/"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "8",
+      "title": "DER MAGIER",
+      "artists": [
+        "Christopher Köhler"
+      ],
+      "date": "2027-01-17",
+      "start": "18:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/der-magier/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2477156"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "9",
+      "title": "NACHTBADEN · Mit Ms Lightning und !Mauf",
+      "artists": [
+        "Ms Lightning",
+        "DJ !Mauf"
+      ],
+      "date": "2027-02-12",
+      "start": "22:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/nachtbaden-2/",
+      "ticketUrls": [
+        "https://nachtbaden.eventbrite.de/"
+      ],
+      "isMusic": true
+    },
+    {
+      "key": "10",
+      "title": "Kennt Ihr schon...? Valentinstags Special 🥳🪩",
+      "artists": [],
+      "date": "2027-02-14",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/kennt-ihr-schon-pitchen-statt-swipen-val27/",
+      "ticketUrls": [
+        "https://www.tickettailor.com/events/kenntihrschondresden/2409353"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "11",
+      "title": "KRISTINA BOGANSKY",
+      "artists": [
+        "Kristina Bogansky"
+      ],
+      "date": "2027-03-10",
+      "start": "19:30",
+      "url": "https://baerenzwinger.de/Veranstaltungen/kristina-bogansky/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2551096"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "12",
+      "title": "SARA KARAS",
+      "artists": [
+        "Sara Karas"
+      ],
+      "date": "2027-03-11",
+      "start": "19:30",
+      "url": "https://baerenzwinger.de/Veranstaltungen/sara-karas/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2531406"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "13",
+      "title": "Jochen Falck - Humorzone 2027",
+      "artists": [
+        "Jochen Falck"
+      ],
+      "date": "2027-03-12",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/jochen-falck-humorzone-2027/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2439472"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "14",
+      "title": "TOBIAS BORN",
+      "artists": [
+        "Tobias Born"
+      ],
+      "date": "2027-03-13",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/tobias-born/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2543135"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "15",
+      "title": "Julia Brandner - Humorzone 2027",
+      "artists": [
+        "Julia Brandner"
+      ],
+      "date": "2027-03-14",
+      "start": "19:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/julia-brandner-hurmorzone-2027/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2439225"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "16",
+      "title": "NILS HEINRICH",
+      "artists": [
+        "Nils Heinrich"
+      ],
+      "date": "2027-04-08",
+      "start": "19:30",
+      "url": "https://baerenzwinger.de/Veranstaltungen/nils-heinrich/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2551142"
+      ],
+      "isMusic": false
+    },
+    {
+      "key": "17",
+      "title": "JOSEPHA WALTER",
+      "artists": [
+        "Josepha Walter"
+      ],
+      "date": "2027-04-09",
+      "start": "20:00",
+      "url": "https://baerenzwinger.de/Veranstaltungen/josepha-walter/",
+      "ticketUrls": [
+        "https://agentour-ticketshop.reservix.de/p/reservix/event/2519416"
+      ],
+      "isMusic": false
+    }
+  ]
+}

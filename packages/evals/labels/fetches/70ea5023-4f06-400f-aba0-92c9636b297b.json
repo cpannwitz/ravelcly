@@ -1,0 +1,113 @@
+{
+  "fetchId": "70ea5023-4f06-400f-aba0-92c9636b297b",
+  "source": "veraenderbar-html-llm",
+  "url": "https://artderkultur.de/",
+  "reviewed": false,
+  "listings": [
+    {
+      "key": "0",
+      "title": "ROLLENWECHSEL - DIE ÜBERRASCHENDE DONNERSTAGSFILMREIHE!",
+      "artists": [],
+      "date": "2026-12-03",
+      "start": "20:30",
+      "url": "https://artderkultur.de/event-details/492",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "1",
+      "title": "Vernissage zur Ausstellung \"BACK IN TIME - Fotografische Porträts\" (Jürgen H. Schmidt)",
+      "artists": [
+        "Vokalensemble Treta Momika"
+      ],
+      "date": "2026-12-05",
+      "start": "18:00",
+      "url": "https://artderkultur.de/event-details/485",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "2",
+      "title": "Tatort",
+      "artists": [],
+      "date": "2026-12-06",
+      "start": "20:00",
+      "url": "https://artderkultur.de/event-details/483",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "3",
+      "title": "GO-ABEND",
+      "artists": [],
+      "date": "2026-12-07",
+      "start": "20:00",
+      "url": "https://artderkultur.de/event-details/479",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "4",
+      "title": "ROLLENWECHSEL - DIE ÜBERRASCHENDE DONNERSTAGSFILMREIHE!",
+      "artists": [],
+      "date": "2026-12-10",
+      "start": "20:30",
+      "url": "https://artderkultur.de/event-details/492",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "5",
+      "title": "Im Konzert: SATT&SAUBER / POLL3",
+      "artists": [
+        "SATT&SAUBER",
+        "POLL3"
+      ],
+      "date": "2026-12-12",
+      "start": "20:30",
+      "url": "https://artderkultur.de/event-details/488",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "6",
+      "title": "Tatort",
+      "artists": [],
+      "date": "2026-12-13",
+      "start": "20:00",
+      "url": "https://artderkultur.de/event-details/483",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "7",
+      "title": "ROLLENWECHSEL - DIE ÜBERRASCHENDE DONNERSTAGSFILMREIHE!",
+      "artists": [],
+      "date": "2026-12-17",
+      "start": "20:30",
+      "url": "https://artderkultur.de/event-details/492",
+      "ticketUrls": [],
+      "isMusic": false
+    },
+    {
+      "key": "8",
+      "title": "SEVEN ELEVEN SESSION",
+      "artists": [],
+      "date": "2026-12-18",
+      "start": "19:00",
+      "url": "https://artderkultur.de/event-details/490",
+      "ticketUrls": [],
+      "isMusic": true
+    },
+    {
+      "key": "9",
+      "title": "Tatort",
+      "artists": [],
+      "date": "2026-12-20",
+      "start": "20:00",
+      "url": "https://artderkultur.de/event-details/483",
+      "ticketUrls": [],
+      "isMusic": false
+    }
+  ]
+}
