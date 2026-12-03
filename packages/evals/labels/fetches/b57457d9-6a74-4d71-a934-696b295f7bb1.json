@@ -2,7 +2,7 @@
   "fetchId": "b57457d9-6a74-4d71-a934-696b295f7bb1",
   "source": "strasse-e-rss",
   "url": "http://www.strasse-e.de/strasse-e.xml",
-  "reviewed": false,
+  "reviewed": true,
   "listings": [
     {
       "key": "0",

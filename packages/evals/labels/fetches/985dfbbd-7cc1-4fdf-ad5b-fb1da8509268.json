@@ -2,7 +2,7 @@
   "fetchId": "985dfbbd-7cc1-4fdf-ad5b-fb1da8509268",
   "source": "wu5-html",
   "url": "https://wu5.de/",
-  "reviewed": false,
+  "reviewed": true,
   "listings": [
     {
       "key": "0",
@@ -22,7 +22,7 @@
       "start": "20:00",
       "url": "https://wu5.de/node/1820",
       "ticketUrls": [],
-      "isMusic": true
+      "isMusic": false
     },
     {
       "key": "2",
@@ -32,7 +32,7 @@
       "start": "20:00",
       "url": "https://wu5.de/node/1819",
       "ticketUrls": [],
-      "isMusic": true
+      "isMusic": false
     },
     {
       "key": "3",
@@ -62,7 +62,7 @@
       "start": "20:00",
       "url": "https://wu5.de/node/1821",
       "ticketUrls": [],
-      "isMusic": true
+      "isMusic": false
     }
   ]
 }

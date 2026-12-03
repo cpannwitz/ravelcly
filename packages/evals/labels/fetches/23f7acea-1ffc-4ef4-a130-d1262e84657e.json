@@ -2,7 +2,7 @@
   "fetchId": "23f7acea-1ffc-4ef4-a130-d1262e84657e",
   "source": "putjatinhaus-json-api",
   "url": "https://www.putjatinhaus.de/wp-json/tribe/events/v1/events?per_page=50",
-  "reviewed": false,
+  "reviewed": true,
   "listings": [
     {
       "key": "0",

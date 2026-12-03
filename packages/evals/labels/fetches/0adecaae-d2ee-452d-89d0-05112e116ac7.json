@@ -2,7 +2,7 @@
   "fetchId": "0adecaae-d2ee-452d-89d0-05112e116ac7",
   "source": "baerenzwinger-json-ld",
   "url": "https://baerenzwinger.de/",
-  "reviewed": false,
+  "reviewed": true,
   "listings": [
     {
       "key": "0",

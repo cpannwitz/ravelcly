@@ -2,7 +2,7 @@
   "fetchId": "e16f8ad5-2587-4fc1-be9f-1089f6885f08",
   "source": "hellerau-html-llm",
   "url": "https://hellerau.org/programm/spielplan?genre=Musik",
-  "reviewed": false,
+  "reviewed": true,
   "listings": [
     {
       "key": "0",

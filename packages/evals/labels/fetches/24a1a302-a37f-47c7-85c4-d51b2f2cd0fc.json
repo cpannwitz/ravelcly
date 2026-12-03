@@ -2,7 +2,7 @@
   "fetchId": "24a1a302-a37f-47c7-85c4-d51b2f2cd0fc",
   "source": "blaue-fabrik-json-api",
   "url": "https://blauefabrik.de/wp-json/tribe/events/v1/events?per_page=50",
-  "reviewed": false,
+  "reviewed": true,
   "listings": [
     {
       "key": "0",
