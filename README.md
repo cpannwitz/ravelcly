@@ -18,7 +18,7 @@ pnpm seed         # loads registry/venues.json
 
 ## The daily run
 
-`pnpm run run` fetches every Source due today, extracts Listings, merges them into Concerts and deletes expired Fetches. Each Source is fetched at most once per calendar day (UTC). Running it again the same day fetches nothing new.
+`pnpm run run` fetches every Source due today, imports the newsletters waiting in R2, extracts Listings, merges them into Concerts and deletes expired Fetches. Each Source is fetched at most once per calendar day (UTC). Running it again the same day fetches nothing new.
 
 After each run it prints a summary:
 
@@ -30,6 +30,8 @@ LLM cost: $0.00
 ```
 
 Failed and blocked Sources follow as a table with their errors. A blocked Source has opted out and is retired (`docs/legal/tdm-text-and-data-mining.md`). The run exits with code 1 when any Source failed or was blocked. The other Sources still run.
+
+A newsletter is imported only when its sender's footer was checked for a TDM reservation: once per sender, add its From address to the Source's `config.senders` in `registry/venues.json` and run `seed`. Until then, and while its `+tag` matches no Source, it stays in R2 and shows up as failed in each run. `pnpm --filter @stagepoi/pipeline cli newsletters` imports without extracting.
 
 ### Cron
 

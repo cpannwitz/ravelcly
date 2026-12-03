@@ -5,6 +5,7 @@ import { loadRegistry, type Registry } from './registry.ts';
 import { startTracing } from './tracing.ts';
 import { pinnedFetches, retireSource } from './retention.ts';
 import { openRouterModel } from './llm.ts';
+import { importNewsletters, r2Bucket } from './newsletters.ts';
 import {
   classifyListings,
   dedupeListings,
@@ -22,6 +23,9 @@ const fetcher: Fetcher = fetch;
 // Without OPENROUTER_API_KEY, `html_llm` Sources and the is-music check wait, and nothing new becomes a Concert.
 const model = openRouterModel();
 if (!model) console.warn('OPENROUTER_API_KEY is not set: no Listing is classified, so no new Concerts this time.');
+// Without the R2 keys, newsletters wait in the bucket (90 days at most).
+const bucket = r2Bucket();
+if (!bucket) console.warn('R2_ACCOUNT_ID, R2_ACCESS_KEY_ID or R2_SECRET_ACCESS_KEY is not set: newsletters are not imported.');
 const report = (outcomes: FetchOutcome[]) =>
   outcomes.length
     ? console.table(outcomes)
@@ -44,6 +48,11 @@ const commands = {
   // `fetch <source slug>` fetches just that Source, for debugging; the once-a-day limit still applies
   // (docs/legal/venue-websites.md forbids more).
   fetch: async (db, [source]) => report(await fetchSources({ db, fetcher }, { source })),
+  // Imports the newsletters waiting in R2 as Fetches, without extracting them.
+  newsletters: async (db) => {
+    if (!bucket) throw new Error('newsletters needs the R2 keys');
+    report(await importNewsletters({ db, bucket }));
+  },
   extract: async (db) => {
     await extractFetches({ db, model });
     await classifyListings({ db, model });
@@ -58,7 +67,7 @@ const commands = {
   // fetch → extract → dedupe, then deletes unpinned Fetches older than 90 days. Cron runs this (README).
   // Exits non-zero when a Source failed or was blocked (it needs a look), after every other Source has run.
   run: async (db) => {
-    const summary = await runPipeline({ db, fetcher, model });
+    const summary = await runPipeline({ db, fetcher, model, bucket });
     summarize(summary);
     if (summary.failures.length) process.exitCode = 1;
   },

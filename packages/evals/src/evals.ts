@@ -3,7 +3,7 @@ import { LangfuseClient } from '@langfuse/client';
 import { matchConcert, type ListingFacts } from '@stagepoi/core';
 import type { Db } from '@stagepoi/db';
 import { classifyMusic, judgeSameConcert, withCost, type ConcertToJudge, type Model } from '@stagepoi/pipeline/llm.ts';
-import { publicFormats, readerFor, readListings, type Reader } from '@stagepoi/pipeline/pipeline.ts';
+import { llmFormats, readerFor, readListings, type Reader } from '@stagepoi/pipeline/pipeline.ts';
 import { readLlm } from '@stagepoi/pipeline/readers/llm.ts';
 import { parseVenueTime } from '@stagepoi/pipeline/readers/values.ts';
 import { asLabel, fields, scoreFetch, type FetchLabels, type FetchScore, type LabelledListing, type PairLabel } from './score.ts';
@@ -53,7 +53,7 @@ export async function pin(db: Db, slugs: string[]) {
       .orderBy('fetch.fetched_at', 'desc')
       .executeTakeFirst();
     if (!newest) throw new Error(`No successful Fetch of Source ${slug}`);
-    if (!publicFormats.includes(newest.format)) throw new Error(`${slug} is a ${newest.format} Source, outside the LLM gate`);
+    if (!llmFormats.includes(newest.format)) throw new Error(`${slug} is a ${newest.format} Source, outside the LLM gate`);
     await db.updateTable('fetch').set({ pinned: true }).where('id', '=', newest.id).execute();
     pinned.push({ source: slug, fetch: newest.id });
   }

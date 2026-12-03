@@ -19,9 +19,11 @@ import { readIcal } from './readers/ical.ts';
 import { readJsonApi } from './readers/jsonapi.ts';
 import { readJsonLd } from './readers/jsonld.ts';
 import { readLlm } from './readers/llm.ts';
+import { readNewsletter } from './readers/newsletter.ts';
 import { readRss } from './readers/rss.ts';
 import { classifyMusic, judgeSameConcert, withCost, type ConcertToJudge, type Judgement, type Model } from './llm.ts';
 import { politeClient, decodeBody, responseOptOut } from './polite.ts';
+import { importNewsletters, type NewsletterBucket } from './newsletters.ts';
 import { deleteExpiredFetches, retireSource } from './retention.ts';
 import { promoteVenueCandidates } from './venue-candidates.ts';
 
@@ -57,14 +59,16 @@ export interface PipelineDeps {
   fetcher: Fetcher;
   model?: Model; // for the LLM extractor and the is-music check; without one, both wait for a run that has one
   hostDelayMs?: number; // minimum gap between requests to one host
+  bucket?: NewsletterBucket; // where the Email Worker stores newsletters; without one, they wait in R2
 }
 
 const readers: Partial<Record<string, Reader>> = { ical: readIcal, rss: readRss, json_ld: readJsonLd, json_api: readJsonApi, html: readHtml };
-// The LLM gate (issue #12): only content of public web pages and feeds goes to an LLM, an allow-list so a new format
-// stays out until added here. Newsletters are allowed by docs/legal/openrouter.md, but join once their reader does (#19).
-export const publicFormats = ['ical', 'rss', 'json_ld', 'json_api', 'html', 'html_llm'];
-/** The reader for a Source format; the LLM extractor only with a model. */
-export const readerFor = (format: string, model?: Model) => (format === 'html_llm' ? model && readLlm(model) : readers[format]);
+// The LLM gate (issue #12): only these formats' content goes to an LLM, an allow-list so a new format stays out until
+// added here. Newsletters are private content, allowed through OpenRouter with ZDR only (docs/legal/openrouter.md).
+export const llmFormats = ['ical', 'rss', 'json_ld', 'json_api', 'html', 'html_llm', 'newsletter'];
+const llmReaders: Partial<Record<string, (model: Model) => Reader>> = { html_llm: readLlm, newsletter: readNewsletter };
+/** The reader for a Source format; the LLM extractors only with a model. */
+export const readerFor = (format: string, model?: Model) => (format in llmReaders ? model && llmReaders[format]!(model) : readers[format]);
 
 /** A run's health at a glance (issue #9). */
 export interface RunSummary {
@@ -89,7 +93,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<RunSummary> {
   const counted = deps.model && withCost(deps.model);
   const model = counted?.model;
 
-  const outcomes = await fetchSources(deps);
+  const outcomes = [...(await fetchSources(deps)), ...(deps.bucket ? await importNewsletters({ db, bucket: deps.bucket }) : [])];
   await extractFetches({ db, model });
   await classifyListings({ db, model });
   await dedupeListings({ db, model });
@@ -371,7 +375,7 @@ export async function classifyListings({ db, model }: Pick<PipelineDeps, 'db' | 
     .select(['listing.id', 'listing.fetch_id', 'listing.title', 'listing.artists', 'listing.source_tags', 'listing.description'])
     .where('listing.is_music', 'is', null)
     .where('listing.extraction_status', '!=', 'failed')
-    .where('source.format', 'in', publicFormats)
+    .where('source.format', 'in', llmFormats)
     .orderBy('listing.fetch_id')
     .orderBy('listing.id')
     .execute();
@@ -598,7 +602,7 @@ async function concertToJudge(db: Db, concertId: string): Promise<ConcertToJudge
     .orderBy('fetch.source_id')
     .orderBy('fetch.fetched_at', 'desc')
     .execute();
-  if (!listings.length || listings.some((l) => !publicFormats.includes(l.format))) return undefined;
+  if (!listings.length || listings.some((l) => !llmFormats.includes(l.format))) return undefined;
   const wallClock = (at: Date, timeZone: string) => new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'short' }).format(at);
   return {
     listings: listings.map((l) => ({
