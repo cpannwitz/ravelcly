@@ -53,4 +53,6 @@ The eval set measures extraction (per field), is-music classification and same-C
 3. Correct the labels against the Source, set `"reviewed": true`, and commit them. Every Listing on the Fetch must be labelled, because extra Listings count against a reader. Labels hold only facts, never Source text (ADR 0005).
 4. `pnpm evals run [--model <openrouter id>] [--llm]` scores a model, with each Source's own reader or, with `--llm`, the LLM extractor on every Fetch. It prints per-field accuracy, is-music accuracy, same-Concert accuracy and cost, and records the run as a Langfuse experiment (traces masked). Pairs are scored on their labelled facts, as dedupe would decide them (the identity rule, then the LLM judge), so extraction errors do not count twice; a judge's "unsure" counts as wrong.
 
+The first baseline, why its scores are what they are, and how to read a run in Langfuse: [docs/research/eval-baseline-2026-12-03.md](docs/research/eval-baseline-2026-12-03.md).
+
 `pnpm --filter @stagepoi/pipeline cli pinned` lists the pinned Fetches for their 6-monthly review.
