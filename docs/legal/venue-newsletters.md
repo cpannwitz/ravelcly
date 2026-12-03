@@ -8,6 +8,7 @@ Source 4 of this phase: venue newsletters sent to `newsletters+<venue>@stagepoi.
 
 ## Allowed
 - Subscribing under a dedicated address (plus-addressing per venue); the Venue registry records which address each newsletter uses.
+- Importing a sender's newsletters once its footer was checked for a reservation. The pipeline enforces this: it imports only senders listed in the Source's `config.senders` in `registry/venues.json` and leaves the rest in R2, flagged (#19). A sender with a reservation is never listed; retire its Source.
 - Extracting the same Concert facts as from venue websites.
 
 ## Forbidden / restricted
