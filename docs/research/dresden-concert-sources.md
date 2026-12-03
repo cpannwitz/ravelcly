@@ -171,7 +171,9 @@ Each page was fetched once with the pipeline's polite client and read offline wi
 | Downtown | DJ disco nights only |
 | Alte Feuerwache Loschwitz, Projekttheater | few or no upcoming concerts; Feuerwache's list mixes in past events |
 
-The Jazzclub Tonne newsletter is registered as `newsletters+jazzclub-tonne@stagepoi.com`; the founder subscribes that address.
+Feeds not used: Katy's Garage `/veranstaltungen/feed/` is a comments feed with no items. Beatpol's `/feed/` dates its gig posts by posting date (§3c), so the RSS reader would get the wrong dates. AZ Conni's `/feed/` was not fetched, because its homepage posts are news and its calendar is `/termine/`. GrooveStation keeps its RSS feed and adds its iCal feed (86 events, with end times), so the eval set (#56) has one Venue whose Concerts appear in two Sources.
+
+Jazzclub Tonne offers a newsletter (`/de/service/newsletter/`). It is registered as `newsletters+jazzclub-tonne@stagepoi.com`, and the founder subscribes that address. The newsletter reader (#19) reads it.
 
 ## 4. Artist identity sources (importing a user's favourites)
 
