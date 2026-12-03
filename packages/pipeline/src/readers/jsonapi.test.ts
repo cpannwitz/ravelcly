@@ -40,7 +40,7 @@ it('reads a JSON API Fetch into Listings as its Source configures', async () => 
         endAt: new Date('2026-12-12T22:00:00Z'),
         sourceUrl: 'https://venue.test/event/the-testers/',
         posterUrl: 'https://venue.test/posters/1.jpg',
-        description: '<p>Indie rock from Leipzig.</p>',
+        description: 'Indie rock from Leipzig.',
         artists: [
           { name: 'The Testers', links: [] },
           { name: 'Support Act', links: [] },
@@ -62,6 +62,31 @@ it('reads a top-level list when no items path is configured', async () => {
   const body = JSON.stringify([{ key: 'a', name: 'Top Level', date: '2026-12-12T20:00:00+01:00' }]);
   expect(await read({ fields: { sourceKey: 'key', title: 'name', startAt: 'date' } }, body)).toEqual([
     { status: 'ok', facts: { ...empty, sourceKey: 'a', title: 'Top Level', startAt: new Date('2026-12-12T19:00:00Z') } },
+  ]);
+});
+
+it('reads titles, descriptions and Artist names as plain text', async () => {
+  // As The Events Calendar sends them: entities in titles, HTML in descriptions.
+  const body = JSON.stringify({
+    events: [
+      {
+        id: 7,
+        title: 'Konzert &#8222;Fear O´ She&#8220; &amp; Friends',
+        description: '<p>Irish Folk &amp; mehr.</p>\n<p>Eintritt <strong>frei</strong><br />Spende erbeten</p>',
+        start_date: '2026-12-12 20:00:00',
+        performers: [{ name: 'Fear O´ She &#038; Band' }],
+      },
+    ],
+  });
+  expect(await read(tribeConfig, body)).toMatchObject([
+    {
+      status: 'ok',
+      facts: {
+        title: 'Konzert „Fear O´ She“ & Friends',
+        description: 'Irish Folk & mehr.\nEintritt frei\nSpende erbeten',
+        artists: [{ name: 'Fear O´ She & Band' }],
+      },
+    },
   ]);
 });
 

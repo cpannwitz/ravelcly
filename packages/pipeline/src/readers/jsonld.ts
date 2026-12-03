@@ -11,6 +11,12 @@ const plainText = (v: unknown) => {
   return s && cheerio.load(`<textarea>${s}</textarea>`)('textarea').text();
 };
 
+// Studentenclub Bärenzwinger sends "€"; the Listing schema takes ISO 4217 codes.
+const currency = (v: unknown) => {
+  const c = str(v)?.trim();
+  return c === '€' ? 'EUR' : c?.toUpperCase() || undefined;
+};
+
 const EVENT_TYPES = new Set(['Event', 'MusicEvent']);
 const AVAILABILITY: Record<string, 'available' | 'sold_out'> = {
   InStock: 'available',
@@ -76,7 +82,7 @@ export const readJsonLd: Reader = ({ body, timeZone }) => {
         seller: plainText(o?.seller?.name) ?? plainText(o?.seller),
         url: str(o?.url),
         price: price(o?.price),
-        currency: str(o?.priceCurrency),
+        currency: currency(o?.priceCurrency),
         availability: DOOR_SALE.test(plainText(o?.name) ?? '') ? 'at_door_only' : AVAILABILITY[term(o?.availability) ?? ''],
       })),
     };

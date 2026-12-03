@@ -1,7 +1,17 @@
+import * as cheerio from 'cheerio';
+
 /** Source values as a list, whether they come as one value, a list or nothing. */
 export const list = (v: unknown): any[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
 /** A Source value as text; numbers count, other types don't. */
 export const str = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : undefined);
+/** Text from a value that holds HTML: tags stripped, entities decoded, one line per paragraph or break. */
+export const htmlText = (v: unknown) => {
+  const s = str(v);
+  if (s === undefined) return undefined;
+  const $ = cheerio.load(s);
+  $('br, p, div, li, h1, h2, h3, h4, h5, h6').after('\n');
+  return $.root().text().replace(/[^\S\n]+/g, ' ').replace(/ *\n\s*/g, '\n').trim();
+};
 
 // Lenient: Venue sites write "2026-12-4" or "2026-11-26T19:00+1:00" (docs/research/dresden-concert-sources.md).
 const DATE_TIME = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(?:(Z)|([+-])(\d{1,2}):?(\d{2})?)?)?$/i;
