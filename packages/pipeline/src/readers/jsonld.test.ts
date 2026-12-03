@@ -97,6 +97,25 @@ it('keeps a linkless Offer with a price, such as the Abendkasse, as a door sale;
   });
 });
 
+it('reads a currency symbol as its ISO code', async () => {
+  const [listing] = await read({
+    name: 'Bärenzwinger',
+    offers: [
+      { url: 'https://venue.test/t/1', price: '8', priceCurrency: '€' },
+      { url: 'https://venue.test/t/2', price: '10', priceCurrency: ' eur ' },
+    ],
+  });
+  expect(listing).toMatchObject({
+    status: 'ok',
+    facts: {
+      ticketOffers: [
+        { url: 'https://venue.test/t/1', price: 8, currency: 'EUR' },
+        { url: 'https://venue.test/t/2', price: 10, currency: 'EUR' },
+      ],
+    },
+  });
+});
+
 it('decodes HTML entities in names and descriptions', async () => {
   const [listing] = await read({
     name: '5. S&auml;chsischer Sludge-Kongress &ndash; <3 Fest',

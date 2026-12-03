@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Reader } from '../pipeline.ts';
-import { list, parseVenueTime, str } from './values.ts';
+import { htmlText, list, parseVenueTime, str } from './values.ts';
 
 const path = z.string();
 /**
@@ -55,18 +55,19 @@ export const readJsonApi: Reader = ({ body, timeZone, config }) => {
     const ticketUrl = text(f.ticketUrl);
     return {
       sourceKey: text(f.sourceKey),
-      title: text(f.title),
+      // WordPress APIs send text fields as HTML: entities in titles ("&#8222;"), tags in descriptions.
+      title: htmlText(get(item, f.title)),
       startAt: start.at,
       localDate: start.date,
       endAt: parseVenueTime(get(item, f.endAt), timeZone).at,
       doorsAt: parseVenueTime(get(item, f.doorsAt), timeZone).at,
       sourceUrl: text(f.sourceUrl),
       posterUrl: text(f.posterUrl),
-      description: text(f.description),
+      description: htmlText(get(item, f.description)),
       placeDescription: text(f.placeDescription),
       latitude: num(get(item, f.latitude)),
       longitude: num(get(item, f.longitude)),
-      artists: list(get(item, f.artists)).map((name) => ({ name: str(name) })),
+      artists: list(get(item, f.artists)).map((name) => ({ name: htmlText(name) })),
       ticketOffers: ticketUrl ? [{ url: ticketUrl }] : [],
       sourceTags: Object.entries(tags).flatMap(([field, kind]) =>
         list(get(item, field)).flatMap((v) => (str(v) ? [{ value: str(v), field, kind }] : [])),
